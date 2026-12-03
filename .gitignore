@@ -1,0 +1,5 @@
+﻿__pycache__/
+*.pyc
+data/real_ledger*.xlsx
+data/real_trades_fixed.csv
+demo/real.html

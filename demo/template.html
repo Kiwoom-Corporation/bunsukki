@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 차트 패턴 분석</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+  :root{
+    --bg:#FFFFFF; --text:#191F28; --text2:#4E5968; --text3:#8B95A1; --line:#E5E8EB; --gray:#F2F4F6;
+    --blue:#3182F6; --blue-press:#1B64DA; --up:#F04452; --down:#3182F6; --orange:#FF8A00;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:#E9ECEF}
+  body{font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+       color:var(--text);letter-spacing:-0.02em;-webkit-font-smoothing:antialiased}
+  .phone{max-width:430px;height:100vh;height:100dvh;margin:0 auto;background:var(--bg);position:relative;overflow:hidden;
+         box-shadow:0 0 40px rgba(0,0,0,.06)}
+  .page{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);
+        transition:transform .38s cubic-bezier(.2,.8,.2,1),opacity .38s;will-change:transform}
+  .page.right{transform:translateX(100%);opacity:0;pointer-events:none}
+  .page.left{transform:translateX(-30%);opacity:0;pointer-events:none}
+
+  /* 상단 바 */
+  .topbar{height:52px;flex:none;display:flex;align-items:center;padding:0 8px}
+  .icon-btn{width:44px;height:44px;border:0;background:none;border-radius:12px;display:grid;place-items:center;cursor:pointer;color:var(--text)}
+  .icon-btn:active{background:var(--gray)}
+  .dots{margin-left:auto;margin-right:12px;display:flex;gap:6px}
+  .dots i{width:6px;height:6px;border-radius:3px;background:#D1D6DB;transition:all .25s}
+  .dots i.on{width:18px;background:var(--text)}
+
+  /* 버튼 */
+  .cta{flex:none;padding:10px 20px calc(16px + env(safe-area-inset-bottom))}
+  .btn{width:100%;height:56px;border:0;border-radius:16px;background:var(--blue);color:#fff;font:inherit;font-size:17px;font-weight:700;
+       cursor:pointer;transition:transform .1s,background .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+  .btn:active{transform:scale(.98);background:var(--blue-press)}
+  .btn.sub{background:var(--gray);color:var(--text2)}
+
+  /* 1페이지 */
+  .start{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+  .start .btn{max-width:320px;height:60px;font-size:18px;border-radius:18px;box-shadow:0 8px 24px rgba(49,130,246,.28)}
+  .spin{width:20px;height:20px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* 습관 페이지 */
+  .body{flex:1;overflow-y:auto;padding:0 20px 8px}
+  .chart-card{background:var(--gray);border-radius:24px;padding:16px 14px 12px;margin-top:0}
+  .chart-head{display:flex;align-items:baseline;gap:6px;padding:0 4px}
+  .chart-head .nm{font-size:16px;font-weight:700}
+  .chart-head .ch{font-size:13px;font-weight:600}
+  .chart-head .per{margin-left:auto;font-size:12px;color:var(--text3)}
+  svg.chart{width:100%;height:190px;display:block;margin-top:8px;touch-action:pan-y}
+  .chart-wrap{position:relative}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--text3);padding:4px 4px 0}
+  .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+  .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:10px 0 0}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;border:0;background:#fff;color:var(--text2);font:inherit;font-size:13px;font-weight:600;padding:7px 11px;border-radius:999px;cursor:pointer}
+  .chip.on{background:var(--text);color:#fff}
+  .tip{position:absolute;pointer-events:none;background:var(--text);color:#fff;font-size:12px;font-weight:600;padding:6px 8px;border-radius:8px;
+       white-space:nowrap;transform:translate(-50%,-115%);opacity:0;transition:opacity .12s;line-height:1.45}
+
+  .line{padding:20px 4px 0}
+  .line .num{font-size:14px;font-weight:700;color:var(--blue);margin-bottom:8px}
+  .line h1{font-size:24px;line-height:1.4;font-weight:700;word-break:keep-all}
+  .line h1 em{font-style:normal;color:var(--orange)}
+  .line p{font-size:14px;color:var(--text3);margin-top:6px;line-height:1.5}
+
+  .ret{margin:16px 0 6px;border:1px solid var(--line);border-radius:20px;padding:16px 18px 10px}
+  .ret .cap{font-size:14px;color:var(--text3);font-weight:500}
+  .ret .diff{font-size:15px;color:var(--text2);margin:4px 0 10px;font-weight:500}
+  .ret .diff b{font-size:22px;font-weight:800;margin-right:2px}
+  .row{display:grid;grid-template-columns:72px 1fr 64px;align-items:center;gap:4px 10px;margin:8px 0;font-size:15px}
+  .row .lab{color:var(--text2);font-weight:600}
+  .row .val{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  .row .cnt{grid-column:2/4;font-size:12px;color:var(--text3);margin-top:-2px}
+  .track{height:12px;background:var(--gray);border-radius:7px;position:relative;overflow:hidden}
+  .track .zero{position:absolute;left:50%;top:0;bottom:0;width:1.5px;background:#C9CED4}
+  .fill{position:absolute;top:0;bottom:0;border-radius:7px;transition:width .6s cubic-bezier(.2,.8,.2,1),left .6s cubic-bezier(.2,.8,.2,1)}
+  .up{color:var(--up)} .down{color:var(--down)}
+  .note{font-size:12px;color:var(--text3);line-height:1.6;padding:6px 4px 12px}
+  .empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:10px}
+  .empty h1{font-size:22px} .empty p{color:var(--text3);font-size:15px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="phone" id="phone"></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const MAX_PAGES = 3;
+
+/* 습관별 한 줄 문구 */
+const LINE = {
+  B1:"나는 <em>급등한 다음 날 따라 사는</em> 습관이 있어요",
+  B2:"나는 <em>급락하는 중에 사는</em> 습관이 있어요",
+  B3:"나는 <em>물린 종목에 더 사는</em> 습관이 있어요",
+  B4:"나는 <em>골든크로스 직후에 사는</em> 습관이 있어요",
+  B5:"나는 <em>최고가를 넘으면 사는</em> 습관이 있어요",
+  S1:"나는 <em>조금만 올라도 바로 파는</em> 습관이 있어요",
+  S2:"나는 <em>크게 물리면 못 파는</em> 습관이 있어요",
+  S3:"나는 <em>하락 추세에서도 버티는</em> 습관이 있어요",
+  B6:"나는 <em>이평선이 정배열일 때 사는</em> 습관이 있어요",
+  B7:"나는 <em>이평선이 역배열일 때 사는</em> 습관이 있어요",
+  B8:"나는 <em>장대양봉 다음 날 사는</em> 습관이 있어요",
+  B9:"나는 <em>장대음봉 다음 날 사는</em> 습관이 있어요",
+  S4:"나는 <em>장대양봉이 뜨면 바로 파는</em> 습관이 있어요",
+  S5:"나는 <em>장대음봉이 뜨면 놀라서 파는</em> 습관이 있어요",
+  S6:"나는 <em>데드크로스가 나면 바로 파는</em> 습관이 있어요",
+};
+
+const $ = (s, el=document) => el.querySelector(s);
+const pct = (x, d=1) => x==null ? "-" : (x>0?"+":"") + (x*100).toFixed(d) + "%";
+const won = x => Math.round(x).toLocaleString("ko-KR") + "원";
+const short = v => v>=10000 ? (v/10000).toFixed(v>=1e6?0:1).replace(/\.0$/,"")+"만" : Math.round(v).toLocaleString("ko-KR");
+const cls = x => x==null ? "" : x>0 ? "up" : x<0 ? "down" : "";
+const dot = s => s.replaceAll("-", ".");
+
+const strength = h => h.tail==="less" ? 1/(h.lift||1) : (h.lift||0);
+// 확정된 습관이 없으면, 우연보다 뚜렷한 '경향'을 p값 순으로 최대 3개 보여 준다 (약한 근거임을 표시)
+const CONFIRMED = DATA.habits.filter(h=>h.verdict==="습관").sort((a,b)=>strength(b)-strength(a));
+// 경향 기준: lift 1.2배 이상 또는 오즈비 1.5 이상 (안 하는 습관은 lift 0.8 이하 또는 오즈비 1/1.5 이하)
+//   오즈비를 같이 보는 이유: 기준선이 높은 습관(조급한 익절 등)은 lift가 커질 수 없어서 (습관 판정과 같은 원리)
+const TENDENCY = DATA.habits.filter(h=>h.verdict!=="습관" && h.k>=3 && h.lift!=null &&
+                   (h.tail==="greater" ? (h.lift>=1.2 || (h.or??0)>=1.5)
+                                       : (h.lift<=0.8 || (h.or!=null && h.or<=1/1.5)))).sort((a,b)=>a.p-b.p);
+const WEAK = CONFIRMED.length===0;
+const HABITS = (WEAK ? TENDENCY : CONFIRMED).slice(0, MAX_PAGES);
+const TOTAL = HABITS.length + 1;
+
+/* ---------- 페이지 생성 ---------- */
+const phone = $("#phone");
+const pages = [];
+
+function topbar(i){
+  return `<div class="topbar">
+    <button class="icon-btn" data-back aria-label="뒤로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="dots">${HABITS.map((_,k)=>`<i class="${k===i-1?"on":""}"></i>`).join("")}</div></div>`;
+}
+
+function startPage(){
+  const el = document.createElement("section");
+  el.className = "page";
+  el.innerHTML = `<div class="start"><button class="btn" id="go">내 차트 패턴 분석하기</button></div>`;
+  $("#go", el).onclick = e => {
+    const b = e.currentTarget;
+    if (b.dataset.busy) return;
+    b.dataset.busy = 1;
+    b.innerHTML = `<span class="spin"></span>분석하고 있어요`;
+    setTimeout(()=>{ b.innerHTML = "내 차트 패턴 분석하기"; delete b.dataset.busy; go(1); }, 1200);
+  };
+  return el;
+}
+
+function retBlock(h){
+  const p = h.perf, H = DATA.horizon;
+  let cap, a, b, aN, bN, diffText;
+  if (p.kind === "hold"){
+    cap = "조건에 걸린 날 바로 팔았을 때와 비교";
+    a = p.ret_habit; b = 0; aN = `${p.n_habit}번 · 평균 ${Math.round(p.days)}거래일 더 보유`; bN = "그날 팔았다면";
+  } else if (h.side === "buy"){
+    cap = `산 뒤 ${H}거래일 평균 수익률`;
+    a = p.ret_habit; b = p.ret_other; aN = `${p.n_habit}번`; bN = `${p.n_other}번`;
+  } else {
+    cap = `판 뒤 ${H}거래일 동안 주가 변화`;
+    a = p.ret_habit; b = p.ret_other; aN = `${p.n_habit}번`; bN = `${p.n_other}번`;
+  }
+  const d = (a ?? 0) - (b ?? 0);
+  const labB = p.kind==="hold" ? "바로 매도" : (h.side==="buy" ? "다른 매수" : "다른 매도");
+  if (p.kind==="hold") diffText = `버틴 쪽이 <b class="${cls(d)}">${pct(d)}</b>`;
+  else if (h.side==="buy") diffText = `다른 매수보다 <b class="${cls(d)}">${(d>0?"+":"")+(d*100).toFixed(1)}%p</b> ${d>=0?"높아요":"낮아요"}`;
+  else diffText = `판 뒤에 다른 매도보다 <b class="${cls(d)}">${(d>0?"+":"")+(d*100).toFixed(1)}%p</b> ${d>=0?"더 올랐어요":"덜 올랐어요"}`;
+  const m = Math.max(0.02, Math.abs(a||0), Math.abs(b||0));
+  const bar = v => { const w=Math.min(50,Math.abs(v||0)/m*50); return `<div class="track"><div class="zero"></div><div class="fill" data-l="${v>=0?50:50-w}" data-w="${w}" style="left:50%;width:0;background:${v>=0?"var(--up)":"var(--down)"}"></div></div>`; };
+  return `<div class="ret"><div class="cap">${cap}</div><div class="diff">${diffText}</div>
+    <div class="row"><span class="lab">이 습관</span>${bar(a)}<span class="val ${cls(a)}">${pct(a)}</span><span class="cnt">${aN}</span></div>
+    <div class="row"><span class="lab">${labB}</span>${bar(b)}<span class="val ${cls(b)}">${pct(b)}</span><span class="cnt">${bN}</span></div></div>`;
+}
+
+function habitPage(h, i){
+  const el = document.createElement("section");
+  el.className = "page right";
+  const last = i === HABITS.length;
+  const counts = {}; h.events.forEach(e=>counts[e.code]=(counts[e.code]||0)+1);
+  const codes = Object.keys(counts).sort((a,b)=>counts[b]-counts[a]);
+  const lift = h.tail==="less" ? `조건에서 파는 비율이 우연 대비 ${Math.round((1-h.obs/h.base)*100)}% 낮아요`
+                               : `우연이라면 ${pct(h.base,0).slice(1)}였을 비율이 ${pct(h.obs,0).slice(1)}예요 · ${h.lift.toFixed(1)}배`;
+  el.innerHTML = `${topbar(i)}
+    <div class="body">
+      <div class="chart-card">
+        <div class="chart-head"><span class="nm" data-nm></span><span class="ch" data-ch></span><span class="per">최근 1년</span></div>
+        <div class="chart-wrap"><svg class="chart"></svg><div class="tip"></div></div>
+        <div class="legend"><span><i style="background:var(--orange)"></i>${h.tail==="less"?"버티기 시작":"이 습관"}</span><span><i style="background:#B0B8C1"></i>${h.side==="buy"?"다른 매수":"다른 매도"}</span></div>
+        ${codes.length>1?`<div class="chips">${codes.map((c,k)=>`<button class="chip ${k?"":"on"}" data-code="${c}">${DATA.stocks[c].name}</button>`).join("")}</div>`:""}
+      </div>
+      <div class="line"><div class="num">${i}번째 ${WEAK?"경향":"습관"}</div><h1>${WEAK?LINE[h.id].replace("습관이 있어요","경향이 보여요"):LINE[h.id]}</h1>
+        <p>${lift}${WEAK?`<br>아직 매매가 적어 확실하진 않아요 · 우연일 확률 ${(h.p*100).toFixed(h.p<0.01?2:0)}%`:""}</p></div>
+      ${retBlock(h)}
+      <div class="note">${DATA.period[0]} – ${DATA.period[1]} · ${DATA.source} · 과거 기록을 통계로 분석한 결과이며 투자 권유가 아니에요.</div>
+    </div>
+    <div class="cta"><button class="btn ${last?"sub":""}" data-next>${last?"처음으로":"다음 습관 보기"}</button></div>`;
+  el._habit = h; el._code = codes[0] || Object.keys(DATA.stocks)[0];
+  el.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{
+    el.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on", x===b)); el._code=b.dataset.code; drawChart(el); });
+  $("[data-next]", el).onclick = () => go(last ? 0 : i+1);
+  $("[data-back]", el).onclick = () => go(i-1);
+  return el;
+}
+
+/* ---------- 차트 ---------- */
+function drawChart(el){
+  const h = el._habit, st = DATA.stocks[el._code], svg = $("svg.chart", el), tip = $(".tip", el);
+  const W = svg.clientWidth || 360, Hh = 190, pl=4, pr=40, pt=14, pb=22;
+  const evAll = h.events.filter(e=>e.code===el._code);
+  // 최근 1년, 단 습관 사례가 그 안에 없으면 가장 최근 사례가 들어오도록 끝점을 옮김
+  let end = st.d.length-1;
+  const lastEv = evAll.length ? st.d.indexOf(evAll[evAll.length-1].date) : -1;
+  if (lastEv>=0 && lastEv < end-250) end = Math.min(st.d.length-1, lastEv+40);
+  const i0 = Math.max(0, end-250), d = st.d.slice(i0, end+1), c = st.c.slice(i0, end+1);
+  const lo=Math.min(...c), hi=Math.max(...c), pad=(hi-lo)*.1||1, y0=lo-pad, y1=hi+pad;
+  const X=i=>pl+(W-pl-pr)*i/(d.length-1||1), Y=v=>pt+(Hh-pt-pb)*(1-(v-y0)/(y1-y0));
+  const idx = Object.fromEntries(d.map((x,i)=>[x,i]));
+  const chg = c[c.length-1]/c[0]-1, col = chg>=0 ? "#F04452" : "#3182F6";
+  $("[data-nm]", el).textContent = st.name;
+  const ch = $("[data-ch]", el); ch.textContent = pct(chg); ch.className = "ch " + cls(chg);
+
+  const path = c.map((v,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("");
+  let g = `<defs><linearGradient id="g${el._habit.id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".18"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient>
+    <clipPath id="c${el._habit.id}"><rect x="0" y="0" width="0" height="${Hh}"><animate attributeName="width" from="0" to="${W}" dur=".9s" fill="freeze" calcMode="spline" keySplines=".2 .8 .2 1" keyTimes="0;1"/></rect></clipPath></defs>`;
+  for (let k=0;k<=2;k++){ const v=y0+(y1-y0)*(k+.5)/3, yy=Y(v);
+    g += `<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="#E5E8EB" stroke-dasharray="2 4"/><text x="${W-pr+6}" y="${yy+4}" font-size="10" fill="#B0B8C1">${short(v)}</text>`; }
+  g += `<text x="${pl}" y="${Hh-6}" font-size="10" fill="#B0B8C1">${dot(d[0])}</text><text x="${W-pr}" y="${Hh-6}" font-size="10" fill="#B0B8C1" text-anchor="end">${dot(d[d.length-1])}</text>`;
+  const less = h.tail==="less";
+  g += `<g clip-path="url(#c${el._habit.id})">`;
+  if (less) for (const e of evAll){ const a=idx[e.date], b=idx[e.end]; if(a==null&&b==null) continue;
+    const xa=X(a??0), xb=X(b??d.length-1); g+=`<rect x="${xa}" y="${pt}" width="${Math.max(2,xb-xa)}" height="${Hh-pt-pb}" fill="#FF8A00" opacity=".1" rx="3"/>`; }
+  g += `<path d="${path} L${X(d.length-1)},${Hh-pb} L${X(0)},${Hh-pb}Z" fill="url(#g${el._habit.id})"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>`;
+
+  const marks = [];
+  const habitDates = new Set(evAll.map(e=>e.date));
+  const others = h.side==="buy" ? st.buys : st.sells;
+  for (const [dt,p] of others) if (idx[dt]!=null && !habitDates.has(dt)) marks.push({x:X(idx[dt]),y:Y(p),t:"o",dt,p});
+  for (const e of evAll) if (idx[e.date]!=null) marks.push({x:X(idx[e.date]),y:Y(e.px),t:"h",dt:e.date,p:e.px,ret:e.ret});
+  marks.forEach((m,k)=>{
+    const delay = (.3 + m.x/W*.6).toFixed(2);
+    if (m.t==="h") g += `<g style="opacity:0;animation:pop .35s ${delay}s forwards"><circle cx="${m.x}" cy="${m.y}" r="8" fill="#FF8A00" opacity=".2"/><circle cx="${m.x}" cy="${m.y}" r="4.5" fill="#FF8A00" stroke="#fff" stroke-width="1.5"/></g>`;
+    else g += `<circle cx="${m.x}" cy="${m.y}" r="3" fill="#B0B8C1" stroke="#fff" stroke-width="1" style="opacity:0;animation:pop .35s ${delay}s forwards"/>`;
+  });
+  g += `<line class="cross" y1="${pt}" y2="${Hh-pb}" stroke="#191F28" opacity="0"/>`;
+  g += `<style>@keyframes pop{from{opacity:0}to{opacity:1}}</style>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`); svg.innerHTML = g;
+
+  const cross = $(".cross", svg);
+  const show = cx => {
+    const r = svg.getBoundingClientRect(), x = (cx-r.left)*W/r.width;
+    let near=null, best=14; for (const m of marks){ const dd=Math.abs(m.x-x); if(dd<best){best=dd;near=m;} }
+    if (!near){ tip.style.opacity=0; cross.setAttribute("opacity",0); return; }
+    const lab = near.t==="h" ? (less?"버티기 시작":"이 습관") : (h.side==="buy"?"다른 매수":"다른 매도");
+    tip.innerHTML = `${dot(near.dt)} · ${lab}<br>${won(near.p)}${near.t==="h"&&near.ret!=null?` → ${less?"판 가격":DATA.horizon+"일 뒤"} ${pct(near.ret)}`:""}`;
+    tip.style.left = (near.x/W*100)+"%"; tip.style.top = near.y+"px"; tip.style.opacity = 1;
+    cross.setAttribute("x1",near.x); cross.setAttribute("x2",near.x); cross.setAttribute("opacity",.15);
+  };
+  svg.onpointermove = e=>show(e.clientX); svg.onpointerdown = e=>show(e.clientX);
+  svg.onpointerleave = ()=>{ tip.style.opacity=0; cross.setAttribute("opacity",0); };
+}
+
+function animateBars(el){
+  el.querySelectorAll(".fill[data-w]").forEach(f=>{ f.style.left="50%"; f.style.width="0";
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ f.style.left=f.dataset.l+"%"; f.style.width=f.dataset.w+"%"; })); });
+}
+
+/* ---------- 이동 ---------- */
+let cur = 0;
+function go(n){
+  if (n<0 || n>=pages.length || n===cur) return;
+  pages.forEach((p,k)=>{ p.classList.toggle("left", k<n); p.classList.toggle("right", k>n); });
+  cur = n;
+  const p = pages[n];
+  if (p._habit){ $(".body",p).scrollTop = 0; drawChart(p); animateBars(p); }
+}
+
+pages.push(startPage());
+if (HABITS.length){
+  HABITS.forEach((h,k)=>pages.push(habitPage(h,k+1)));
+} else {
+  const el = document.createElement("section"); el.className="page right";
+  el.innerHTML = `${topbar(1)}<div class="empty"><h1>뚜렷한 습관이 없어요</h1><p>매매가 더 쌓이면 다시 분석해 드릴게요.</p></div>
+    <div class="cta"><button class="btn sub" data-next>처음으로</button></div>`;
+  $("[data-next]",el).onclick=()=>go(0); $("[data-back]",el).onclick=()=>go(0);
+  pages.push(el);
+}
+pages.forEach(p=>phone.appendChild(p));
+window.addEventListener("resize",()=>{ if (pages[cur]._habit) drawChart(pages[cur]); });
+window.addEventListener("keydown",e=>{ if(e.key==="ArrowRight"&&cur>0) $("[data-next]",pages[cur])?.click(); if(e.key==="ArrowLeft") go(cur-1); });
+</script>
+</body>
+</html>
