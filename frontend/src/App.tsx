@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import Analyzing, { Done } from "./screens/Analyzing";
+import Character from "./screens/Character";
 import Connect, { type Source } from "./screens/Connect";
 import Hero from "./screens/Hero";
 import Landing from "./screens/Landing";
 import MatchStocks from "./screens/MatchStocks";
 import Ranking from "./screens/Ranking";
 import Tendency from "./screens/Tendency";
-import type { Account } from "./types";
+import type { Account, CharactersResponse, HeroView } from "./types";
 
 // 화면 흐름 (Figma 최종): 랜딩 → 연결 → 분석 중 → 완료 → 경향 → 영웅 확인 → 이 유형과 맞는 종목 / 순위·홈
-type Screen = "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "match" | "ranking";
+type Screen =
+  | "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "match" | "ranking"
+  | "character" | "charMatch"; // 순위에서 다른 캐릭터를 눌렀을 때
 
 const KEY = "hero-style:accounts";
 const loadIds = (): string[] => {
@@ -34,6 +37,8 @@ export default function App() {
   const [current, setCurrent] = useState<string>("");
   const [finished, setFinished] = useState(false);
   const [error, setError] = useState("");
+  const [chars, setChars] = useState<CharactersResponse | null>(null);
+  const [charKey, setCharKey] = useState("");
   const abort = useRef<AbortController | null>(null);
 
   // 전에 연결한 계좌가 있으면 결과를 다시 불러와 순위/홈부터
@@ -86,7 +91,32 @@ export default function App() {
     }
   };
 
+  // 전체 영웅 순위에서 캐릭터를 눌렀을 때: 내 영웅이면 그 계좌 화면, 아니면 캐릭터 카드
+  const pickCharacter = async (key: string) => {
+    const own = accounts.find((a) => a.result.hero.type.key === key);
+    if (own) {
+      setCurrent(own.id);
+      setScreen("hero");
+      return;
+    }
+    setCharKey(key);
+    if (!chars) {
+      try {
+        setChars(await api.characters());
+      } catch {
+        return;
+      }
+    }
+    setScreen("character");
+  };
+
   const cur = accounts.find((a) => a.id === current) ?? accounts[0];
+  const curView: HeroView | null = cur
+    ? { ...cur.result.hero.type, portfolio: cur.result.hero.portfolio, ranking: cur.result.ranking }
+    : null;
+  const charInfo = chars?.characters.find((c) => c.key === charKey);
+  const charView: HeroView | null =
+    chars && charInfo ? { ...charInfo, portfolio: chars.portfolios[charKey] ?? [], ranking: chars.ranking } : null;
   const ranking = accounts[accounts.length - 1]?.result.ranking ?? [];
 
   return (
@@ -104,10 +134,16 @@ export default function App() {
         <Hero data={cur.result} onExit={() => setScreen("ranking")} onMore={() => setScreen("match")}
               onRanking={() => setScreen("ranking")} />
       )}
-      {screen === "match" && cur && <MatchStocks data={cur.result} onBack={() => setScreen("hero")} />}
+      {screen === "match" && curView && <MatchStocks view={curView} onBack={() => setScreen("hero")} />}
+      {screen === "character" && charInfo && charView && (
+        <Character info={charInfo} portfolio={charView.portfolio} ranking={charView.ranking}
+                   onBack={() => setScreen("ranking")} onMore={() => setScreen("charMatch")} />
+      )}
+      {screen === "charMatch" && charView && <MatchStocks view={charView} onBack={() => setScreen("character")} />}
       {screen === "ranking" && (
         <Ranking accounts={accounts} ranking={ranking} asof={accounts[0]?.result.asof ?? ""}
                  onOpen={(id) => { setCurrent(id); setScreen("hero"); }}
+                 onPick={pickCharacter}
                  onAdd={() => setScreen("connect")} />
       )}
     </main>

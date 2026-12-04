@@ -199,6 +199,12 @@ def _shape(key):
     return {"key": s.key, "name": s.name, "character": s.character}
 
 
+def characters_meta() -> list[dict]:
+    """캐릭터 10명의 형 이름·카드 문구 (chart_match.SHAPES)"""
+    return [{"key": s.key, "name": s.name, "character": s.character, "title": s.title, "quote": s.quote,
+             "desc": s.desc} for s in cm.SHAPES]
+
+
 def _cand_line(c: dict) -> dict:
     return {"z": np.array(c["z"], dtype=float), "amp": c["amp"]}
 

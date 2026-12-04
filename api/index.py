@@ -6,6 +6,7 @@
   GET  /api/analyses/{id}          분석 결과 (id 또는 시연 계좌 키: namu / shinhan / hana)
   POST /api/analyze                거래원장 엑셀 업로드 → 분석 → {id, result}
   GET  /api/ranking                오늘(전날 기준) 캐릭터 20거래일 수익률 순위
+  GET  /api/characters             캐릭터 10명 설명 + 캐릭터별 포트폴리오 + 순위 (순위 목록에서 캐릭터 눌렀을 때)
 
 로컬 실행:  uvicorn api.index:app --reload --port 8000   (SUPABASE_URL 이 없으면 PC 파일로 동작)
 """
@@ -19,7 +20,7 @@ sys.path.insert(0, str(ROOT))
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from service.pipeline import analyze_ledger  # noqa: E402
+from service.pipeline import analyze_ledger, characters_meta  # noqa: E402
 from service.store import SAMPLES, get_store  # noqa: E402
 
 app = FastAPI(title="영웅본색 API", docs_url="/api/docs", openapi_url="/api/openapi.json")
@@ -88,3 +89,10 @@ async def analyze(file: UploadFile = File(...), broker: str = Form("직접 연�
 def ranking():
     snap = snapshot()
     return {"asof": snap["asof"], "ranking": snap["ranking"]}
+
+
+@app.get("/api/characters")
+def characters():
+    snap = snapshot()
+    return {"asof": snap["asof"], "characters": characters_meta(), "portfolios": snap["portfolios"],
+            "ranking": snap["ranking"]}

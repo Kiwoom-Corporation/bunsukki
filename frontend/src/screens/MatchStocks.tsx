@@ -2,13 +2,13 @@ import LineChart from "../components/LineChart";
 import { Note, StockLogo, TopBar } from "../components/bits";
 import { hero } from "../heroes";
 import { pct, upDown, won } from "../format";
-import type { AnalysisResult } from "../types";
+import type { HeroView } from "../types";
 
 // Figma 최종 · 이 유형과 맞는 종목
-export default function MatchStocks({ data, onBack }: { data: AnalysisResult; onBack: () => void }) {
-  const t = data.hero.type;
+export default function MatchStocks({ view, onBack }: { view: HeroView; onBack: () => void }) {
+  const t = view;
   const h = hero(t.character);
-  const mine = data.ranking.find((r) => r.key === t.key);
+  const mine = view.ranking.find((r) => r.key === t.key);
   const up = (mine?.ret ?? 0) >= 0;
 
   return (
@@ -45,7 +45,7 @@ export default function MatchStocks({ data, onBack }: { data: AnalysisResult; on
 
         <div className="card top3">
           <div className="hd"><b>종목 TOP 3</b><small>최근 20영업일 기준</small></div>
-          {data.hero.portfolio.slice(0, 3).map((p) => (
+          {view.portfolio.slice(0, 3).map((p) => (
             <div className="it" key={p.code}>
               <div className="row">
                 <span className="rk">{p.rank}</span>

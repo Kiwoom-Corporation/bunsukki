@@ -5,11 +5,12 @@ import { pct, upDown } from "../format";
 import type { Account, RankingRow } from "../types";
 
 // Figma 최종 · 순위/홈 (회색 배경 버전). 연결한 계좌마다 '내 영웅' 카드가 한 장씩.
-export default function Ranking({ accounts, ranking, asof, onOpen, onAdd }: {
+export default function Ranking({ accounts, ranking, asof, onOpen, onPick, onAdd }: {
   accounts: Account[];
   ranking: RankingRow[];
   asof: string;
-  onOpen: (id: string) => void;
+  onOpen: (id: string) => void; // 내 영웅 카드 → 그 계좌의 영웅 확인
+  onPick: (key: string) => void; // 전체 순위의 캐릭터 → 그 캐릭터 카드
   onAdd: () => void;
 }) {
   const [page, setPage] = useState(0);
@@ -54,7 +55,7 @@ export default function Ranking({ accounts, ranking, asof, onOpen, onAdd }: {
       <div className="title-row"><b>전체 영웅 순위</b><small>20거래일 수익률 순 · {asof.slice(5).replace("-", ".")} 기준</small></div>
       <div className="list-card">
         {ranking.map((r) => (
-          <div className="lr" key={r.key}>
+          <button className="lr" key={r.key} onClick={() => onPick(r.key)}>
             <span className={`n ${r.rank <= 3 ? "best" : ""}`}>{r.rank}</span>
             <Avatar character={r.character} />
             <div>
@@ -63,7 +64,7 @@ export default function Ranking({ accounts, ranking, asof, onOpen, onAdd }: {
               <small>{hero(r.character).instinct || r.name}</small>
             </div>
             <span className={`v ${upDown(r.ret)}`}>{pct(r.ret)}</span>
-          </div>
+          </button>
         ))}
       </div>
     </section>

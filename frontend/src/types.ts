@@ -122,3 +122,22 @@ export interface Account {
   id: string;
   result: AnalysisResult;
 }
+
+export interface CharacterInfo extends ShapeRef {
+  title: string;
+  quote: string;
+  desc: string;
+}
+
+export interface CharactersResponse {
+  asof: string;
+  characters: CharacterInfo[];
+  portfolios: Record<string, PortfolioStock[]>;
+  ranking: RankingRow[];
+}
+
+// '이 유형과 맞는 종목' 화면에 필요한 것 (내 영웅이든 다른 캐릭터든)
+export interface HeroView extends ShapeRef {
+  portfolio: PortfolioStock[];
+  ranking: RankingRow[];
+}
