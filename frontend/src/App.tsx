@@ -53,9 +53,14 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [screen]);
 
+  // 계좌마다 카드 한 장: 같은 계좌(증권사·계좌명·끝자리)를 다시 분석하면 새 결과로 바꾼다
+  const accountKey = (x: Account) => {
+    const c = x.result.account;
+    return `${c.broker}|${c.label}|${c.masked}`;
+  };
   const addAccount = useCallback((a: Account) => {
     setAccounts((prev) => {
-      const next = [...prev.filter((x) => x.id !== a.id), a];
+      const next = [...prev.filter((x) => x.id !== a.id && accountKey(x) !== accountKey(a)), a];
       saveIds(next.map((x) => x.id));
       return next;
     });
