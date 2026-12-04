@@ -28,6 +28,10 @@ H = SETTINGS.perf.horizon            # 20거래일
 MAX_TENDENCIES = 3
 
 # 경향 화면 큰 제목 (Figma '경향': "급락하는 중에 매수 / 경향이 보여요")
+# 전날 캔들(봉)이 조건인 습관: 1년 종가 선으로는 안 보여서, 사례 앞뒤 캔들 차트로 보여 준다
+CANDLE_HABITS = {"B1", "B8", "B9", "S4", "S5"}
+CANDLE_BEFORE, CANDLE_AFTER = 30, 10
+
 TITLES = {
     "B1": "급등한 다음 날 매수", "B2": "급락하는 중에 매수", "B3": "물리면 물타기",
     "B4": "골든크로스에 매수", "B5": "신고가를 넘으면 매수", "B6": "정배열일 때 매수",
@@ -93,9 +97,26 @@ def _strength(h):
     return (1 / h["lift"] if h["lift"] else 0) if h["tail"] == "less" else (h["lift"] or 0)
 
 
+# 거의 같은 날에 걸리는 습관 묶음: 화면에는 근거가 강한 하나만 보여 준다.
+#   추격매수(전일 +5%)와 장대양봉 직후 매수(전일 몸통 +4%)는 코스피200 2021~2026 기준
+#   급등일의 77%가 장대양봉이고 장대양봉일의 66%가 급등일이다 (상관 0.7). 판정 자체는 그대로 둔다.
+OVERLAP = [{"B1", "B8"}]
+
+
+def _dedupe(items: list[dict]) -> list[dict]:
+    out, used = [], set()
+    for h in items:
+        group = next((g for g in OVERLAP if h["id"] in g), {h["id"]})
+        if used & group:
+            continue
+        used |= group
+        out.append(h)
+    return out
+
+
 def _pick(habits: list[dict]) -> tuple[list[dict], bool]:
     """확정된 습관이 있으면 습관, 없으면 우연보다 뚜렷한 '경향'을 p값 순으로 (기능 1 시연 화면과 같은 기준)"""
-    conf = sorted([h for h in habits if h["verdict"] == "습관"], key=_strength, reverse=True)
+    conf = _dedupe(sorted([h for h in habits if h["verdict"] == "습관"], key=_strength, reverse=True))
     if conf:
         return conf[:MAX_TENDENCIES], False
 
@@ -107,8 +128,8 @@ def _pick(habits: list[dict]) -> tuple[list[dict], bool]:
             return h["lift"] >= 1.2 or (orr or 0) >= 1.5
         return h["lift"] <= 0.8 or (orr is not None and orr <= 1 / 1.5)
 
-    return sorted([h for h in habits if leaning(h)], key=lambda h: h["p"] if h["p"] is not None else 1)[
-           :MAX_TENDENCIES], True
+    lean = sorted([h for h in habits if leaning(h)], key=lambda h: h["p"] if h["p"] is not None else 1)
+    return _dedupe(lean)[:MAX_TENDENCIES], True
 
 
 def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
@@ -156,10 +177,13 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
             end_i = min(len(px) - 1, px.index.get_loc(mine[-1]) + H)
             win = px.iloc[max(0, end_i - 249): end_i + 1]          # 최근 1년(250거래일), 마지막 사례 + 20일까지
             first_px = float(win.iloc[0])
-            stocks.append({"code": code, "name": names.get(code, code), "count": c,
-                           "dates": [_d(d) for d in win.index], "closes": [round(float(v)) for v in win],
-                           "change": _f(float(win.iloc[-1]) / first_px - 1),
-                           "marks": [_d(d) for d in mine if d >= win.index[0]]})
+            row = {"code": code, "name": names.get(code, code), "count": c,
+                   "dates": [_d(d) for d in win.index], "closes": [round(float(v)) for v in win],
+                   "change": _f(float(win.iloc[-1]) / first_px - 1),
+                   "marks": [_d(d) for d in mine if d >= win.index[0]]}
+            if h["id"] in CANDLE_HABITS:
+                row["candle"] = candle_window(prices[code], mine[-1])
+            stocks.append(row)
         items.append({**h, "title": TITLES[h["id"]], "level": "경향" if weak else "습관",
                       "perf": perf_out, "stocks": stocks, "insights": insights(h, perf_out, stocks)})
 
@@ -169,6 +193,17 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
                         "sells": int((tr.side == "SELL").sum()), "stocks": int(tr["code"].nunique()),
                         "trips": int(len(tf)), "win": _f((tf["ret"] > 0).mean()) if len(tf) else None,
                         "avg_ret": _f(tf["ret"].mean()) if len(tf) else None}}
+
+
+def candle_window(px: pd.DataFrame, trade_day: pd.Timestamp) -> dict:
+    """가장 최근 사례 앞 30거래일 ~ 뒤 10거래일 캔들. trigger = 조건이 생긴 날(전날), trade = 매매한 날"""
+    i = px.index.get_loc(trade_day)
+    w = px.iloc[max(0, i - CANDLE_BEFORE): i + CANDLE_AFTER + 1]
+    j = w.index.get_loc(trade_day)
+    return {"dates": [_d(d) for d in w.index],
+            "o": [round(float(v)) for v in w["open"]], "h": [round(float(v)) for v in w["high"]],
+            "l": [round(float(v)) for v in w["low"]], "c": [round(float(v)) for v in w["close"]],
+            "trigger": j - 1, "trade": j}
 
 
 def insights(h: dict, p: dict, stocks: list[dict]) -> list[str]:

@@ -223,3 +223,13 @@ img { display: block; }
 /* ── 다른 캐릭터 카드 ── */
 .character .topbar { border-bottom: 0; margin-bottom: 8px; }
 .character .rt-row .who small { font-size: 13px; }
+
+/* 경향 차트 범례 · 캔들 */
+.candle-chart { width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: #6b7684; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.sw.trig { background: #ffd54a; opacity: .7; }
+.sw.buy { background: #f04452; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.sw.sell { background: #3182f6; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.sw.dot { background: #f04452; border-radius: 50%; }

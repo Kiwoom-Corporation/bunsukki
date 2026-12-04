@@ -13,7 +13,9 @@ export interface TendencyStock {
   dates: string[]; // YYYY-MM-DD, 최근 1년
   closes: number[];
   change: number | null; // 기간 등락률 (0.1 = 10%)
-  marks: string[]; // 이 패턴이 나온 날
+  marks: string[]; // 이 패턴으로 매매한 날
+  // 캔들 습관(급등·장대양봉·장대음봉 다음 날): 가장 최근 사례 앞 30 ~ 뒤 10거래일
+  candle?: { dates: string[]; o: number[]; h: number[]; l: number[]; c: number[]; trigger: number; trade: number };
 }
 
 export interface TendencyPerf {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import CandleChart from "../components/CandleChart";
 import LineChart from "../components/LineChart";
 import { Note, TopBar } from "../components/bits";
 import { dot, ratio, short, upDown, won } from "../format";
@@ -63,6 +64,8 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
     setSi(0);
   }, [t.id]);
   const s = t.stocks[si];
+  // 차트 위 등락률: 캔들이면 그 구간(약 40거래일), 아니면 최근 1년
+  const change = s?.candle ? s.candle.c[s.candle.c.length - 1] / s.candle.c[0] - 1 : s?.change ?? null;
   return (
     <div className="page">
       <div className="t-head">
@@ -75,15 +78,34 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
         <div className="card chart-card">
           <div className="chart-head">
             <b>{s.name}</b>
-            <span className={upDown(s.change)}>{ratio(s.change)}</span>
-            <small>최근 1년</small>
+            <span className={upDown(change)}>{ratio(change)}</span>
+            <small>{s.candle ? "가장 최근 사례" : "최근 1년"}</small>
           </div>
-          <LineChart values={s.closes} height={150} stroke="#3182f6" fill="rgba(49,130,246,.16)" endDot={false}
-                     marks={s.marks.map((d) => s.dates.indexOf(d)).filter((i) => i >= 0)} yLabels={short} />
-          <div className="axis-row">
-            <span>{dot(s.dates[0])}</span>
-            <span>{dot(s.dates[s.dates.length - 1])}</span>
-          </div>
+          {s.candle ? (
+            <>
+              <CandleChart data={s.candle} side={t.side} />
+              <div className="axis-row">
+                <span>{dot(s.candle.dates[0])}</span>
+                <span>{dot(s.candle.dates[s.candle.dates.length - 1])}</span>
+              </div>
+              <div className="legend">
+                <span><i className="sw trig" />조건이 생긴 날 ({dot(s.candle.dates[s.candle.trigger]).slice(5)})</span>
+                <span><i className={`sw ${t.side}`} />{t.side === "buy" ? "다음 날 매수" : "다음 날 매도"}</span>
+              </div>
+            </>
+          ) : (
+            <>
+              <LineChart values={s.closes} height={150} stroke="#3182f6" fill="rgba(49,130,246,.16)" endDot={false}
+                         marks={s.marks.map((d) => s.dates.indexOf(d)).filter((i) => i >= 0)} yLabels={short} />
+              <div className="axis-row">
+                <span>{dot(s.dates[0])}</span>
+                <span>{dot(s.dates[s.dates.length - 1])}</span>
+              </div>
+              <div className="legend">
+                <span><i className="sw dot" />이 패턴으로 {t.side === "buy" ? "매수" : "매도"}한 날 ({s.count}건)</span>
+              </div>
+            </>
+          )}
           {t.stocks.length > 1 && (
             <div className="chips">
               {t.stocks.map((x, i) => (

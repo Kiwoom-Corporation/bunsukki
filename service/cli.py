@@ -4,13 +4,18 @@
     python -m service.cli snapshot            코스피200 스냅샷 계산·저장
     python -m service.cli samples             시연용 원장 3개 분석·저장 (snapshot 먼저)
     python -m service.cli analyze 원장.xlsx    원장 하나 분석 → 결과 JSON 경로 출력
+    python -m service.cli status              Supabase 데이터 날짜 확인 + PC(git) 시세와 비교
+    python -m service.cli pull                Supabase 시세 → PC data/prices, data/prices_raw (git을 Supabase와 같게)
+    python -m service.cli trim 2026-12-03     이 날짜 뒤 시세 줄을 Supabase와 PC 양쪽에서 지움 (장중에 받은 날 정리)
 """
 import json
 import sys
 import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 
 from .pipeline import analyze_ledger, build_snapshot
-from .store import SAMPLES, get_store
+from .store import SAMPLES, LocalStore, SupabaseStore, get_store
 
 
 def main(argv):
@@ -39,8 +44,73 @@ def main(argv):
         out = argv[1] + ".result.json"
         open(out, "w", encoding="utf-8").write(json.dumps(res, ensure_ascii=False, indent=1))
         print(out)
+    elif cmd == "trim":
+        if not isinstance(store, SupabaseStore) or len(argv) < 2:
+            sys.exit("사용법: SUPABASE_URL·SUPABASE_SECRET_KEY 설정 후  python -m service.cli trim 2026-12-03")
+        trim(store, LocalStore(), argv[1])
+    elif cmd in ("status", "pull"):
+        if not isinstance(store, SupabaseStore):
+            sys.exit("SUPABASE_URL, SUPABASE_SECRET_KEY 를 먼저 설정하세요")
+        sync(store, LocalStore(), pull=cmd == "pull")
     else:
         sys.exit(__doc__)
+
+
+def sync(sb: SupabaseStore, local: LocalStore, pull: bool):
+    print("스냅샷 기준일:", ", ".join(sb.snapshot_dates()) or "없음")
+    for a in sb.sample_analyses():
+        print(f"  시연 계좌 {a['sample_key']}: 기준일 {a['asof']}")
+    for raw, folder in ((False, "prices"), (True, "prices_raw")):
+        codes = sb.list_prices(raw)
+        remote = {}
+        with ThreadPoolExecutor(max_workers=16) as ex:          # 종목마다 파일을 받아 마지막 날짜 확인
+            for c, df in ex.map(lambda c: (c, sb.prices([c], raw).get(c)), codes):
+                if df is not None:
+                    remote[c] = df
+        loc = local.prices(list(remote), raw)
+        last = Counter(df.index[-1].strftime("%Y-%m-%d") for df in remote.values())
+        diff = [c for c, df in remote.items() if c not in loc or len(loc[c]) != len(df)
+                or loc[c].index[-1] != df.index[-1] or loc[c].index[0] != df.index[0]
+                or (loc[c]["close"].to_numpy() != df["close"].to_numpy()).any()]
+        print(f"[{folder}] Supabase {len(remote)}종목 · 마지막 날짜별 종목 수: "
+              + ", ".join(f"{d} {n}개" for d, n in sorted(last.items(), reverse=True)[:5]))
+        print(f"  PC와 다른 종목 {len(diff)}개" + (f": {', '.join(diff[:15])}{' …' if len(diff) > 15 else ''}" if diff else " (같음)"))
+        for c in diff[:5]:
+            r, l = remote[c], loc.get(c)
+            print(f"    {c}: Supabase {r.index[0]:%Y-%m-%d}~{r.index[-1]:%Y-%m-%d} ({len(r)}일) / "
+                  + (f"PC {l.index[0]:%Y-%m-%d}~{l.index[-1]:%Y-%m-%d} ({len(l)}일)" if l is not None else "PC 없음"))
+        if pull and diff:
+            d = local.data / folder
+            d.mkdir(exist_ok=True)
+            for c in diff:
+                remote[c].to_csv(d / f"{c}.csv", index_label="date", date_format="%Y-%m-%d")
+            print(f"  → PC {folder} 에 {len(diff)}개 덮어씀 (git status 로 확인 후 커밋)")
+
+
+
+def trim(sb: SupabaseStore, local: LocalStore, last: str):
+    """last 날짜 뒤의 시세 줄을 지운다 (Supabase Storage + PC data/prices, data/prices_raw)"""
+    import pandas as pd
+    cut = pd.Timestamp(last)
+    for raw, folder in ((False, "prices"), (True, "prices_raw")):
+        codes = sb.list_prices(raw)
+
+        def one(c):
+            df = sb.prices([c], raw).get(c)
+            if df is not None and (df.index > cut).any():
+                sb.put_prices(c, df[df.index <= cut], raw)
+                return 1
+            return 0
+
+        with ThreadPoolExecutor(max_workers=12) as ex:
+            n_sb = sum(ex.map(one, codes))
+        n_pc = 0
+        for f in sorted((local.data / folder).glob("*.csv")):
+            df = pd.read_csv(f, index_col="date", parse_dates=True)
+            if (df.index > cut).any():
+                df[df.index <= cut].to_csv(f, index_label="date", date_format="%Y-%m-%d")
+                n_pc += 1
+        print(f"[{folder}] {last} 뒤 줄 삭제: Supabase {n_sb}개 · PC {n_pc}개")
 
 
 if __name__ == "__main__":

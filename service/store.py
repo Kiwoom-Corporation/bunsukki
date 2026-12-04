@@ -203,6 +203,21 @@ class SupabaseStore(Store):
         with ThreadPoolExecutor(max_workers=16) as ex:
             return {c: df for c, df in ex.map(one, codes) if df is not None}
 
+    def list_prices(self, raw=False) -> list[str]:
+        """Storage에 있는 시세 파일의 종목코드 목록"""
+        folder, names, off = ("raw" if raw else "adj"), [], 0
+        while True:
+            page = self._req("POST", "/storage/v1/object/list/prices",
+                             {"prefix": f"{folder}/", "limit": 1000, "offset": off,
+                              "sortBy": {"column": "name", "order": "asc"}}) or []
+            names += [x["name"] for x in page if x["name"].endswith(".csv")]
+            if len(page) < 1000:
+                return [n[:-4] for n in names]
+            off += 1000
+
+    def snapshot_dates(self) -> list[str]:
+        return [r["asof"] for r in (self._rest("GET", "snapshots", "select=asof&order=asof.desc") or [])]
+
     def put_prices(self, code, df: pd.DataFrame, raw=False):
         buf = io.StringIO()
         df[COLUMNS].to_csv(buf, index_label="date", date_format="%Y-%m-%d")
