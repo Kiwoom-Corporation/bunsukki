@@ -1,0 +1,124 @@
+// service/pipeline.py 가 만드는 결과 JSON (바꾸면 둘 다 바꾼다)
+
+export interface ShapeRef {
+  key: string;
+  name: string; // 형 이름 (예: 하락 후 멈춤형)
+  character: string; // 캐릭터 (예: 동탁)
+}
+
+export interface TendencyStock {
+  code: string;
+  name: string;
+  count: number;
+  dates: string[]; // YYYY-MM-DD, 최근 1년
+  closes: number[];
+  change: number | null; // 기간 등락률 (0.1 = 10%)
+  marks: string[]; // 이 패턴이 나온 날
+}
+
+export interface TendencyPerf {
+  kind: "buy" | "sell" | "hold";
+  ret_habit: number | null;
+  n_habit: number;
+  amt_habit?: number;
+  ret_all?: number | null;
+  n_all?: number;
+  amt_all?: number;
+  wins?: number;
+  days?: number | null;
+}
+
+export interface Tendency {
+  id: string;
+  name: string;
+  title: string;
+  level: "습관" | "경향";
+  side: "buy" | "sell";
+  tail: "greater" | "less";
+  desc: string;
+  verdict: string;
+  n: number;
+  k: number;
+  base: number | null;
+  obs: number | null;
+  lift: number | null;
+  p: number | null;
+  perf: TendencyPerf;
+  stocks: TendencyStock[];
+  insights: string[];
+}
+
+export interface PortfolioStock {
+  rank: number;
+  code: string;
+  name: string;
+  score: number;
+  same_type: boolean;
+  close: number;
+  dates: string[]; // MM.DD
+  closes: number[];
+}
+
+export interface RankingRow extends ShapeRef {
+  rank: number;
+  ret: number; // % (예: 11.01)
+  start: string;
+  end: string;
+  dates: string[];
+  series: number[]; // 누적 수익률 %
+  holdings: { code: string; name: string; ret: number }[];
+}
+
+export interface HeroType extends ShapeRef {
+  title: string;
+  quote: string;
+  desc: string;
+  n: number;
+  share: number;
+  total: number;
+  rank: number;
+  ret: number;
+}
+
+export interface AnalysisResult {
+  version: number;
+  asof: string;
+  account: { broker: string; label: string; masked: string };
+  period: [string, string];
+  habits: {
+    weak: boolean;
+    horizon: number;
+    items: Tendency[];
+    summary: { trades: number; buys: number; sells: number; stocks: number };
+  };
+  hero: {
+    type: HeroType;
+    type_table: (ShapeRef & { n: number; share: number })[];
+    portfolio: PortfolioStock[];
+    matches: {
+      code: string;
+      name: string;
+      date: string;
+      shape: ShapeRef;
+      match: { code: string; name: string; score: number } | null;
+    }[];
+  };
+  ranking: RankingRow[];
+}
+
+export interface SampleAccount {
+  id: string;
+  broker: string;
+  label: string;
+  masked: string;
+  asof: string;
+  character: string;
+  type: string;
+  rank: number;
+  ret: number;
+}
+
+export interface Account {
+  id: string;
+  result: AnalysisResult;
+}

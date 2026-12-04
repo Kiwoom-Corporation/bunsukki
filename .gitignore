@@ -3,3 +3,11 @@
 data/real_ledger*.xlsx
 data/real_trades_fixed.csv
 demo/real.html
+service/.local/
+frontend/node_modules/
+frontend/dist/
+.vercel/
+.ledger_*.xlsx
+similar_chart/output/
+similar_chart/web/*.html
+!similar_chart/web/template.html

@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "./api";
+import Analyzing, { Done } from "./screens/Analyzing";
+import Connect, { type Source } from "./screens/Connect";
+import Hero from "./screens/Hero";
+import Landing from "./screens/Landing";
+import MatchStocks from "./screens/MatchStocks";
+import Ranking from "./screens/Ranking";
+import Tendency from "./screens/Tendency";
+import type { Account } from "./types";
+
+// 화면 흐름 (Figma 최종): 랜딩 → 연결 → 분석 중 → 완료 → 경향 → 영웅 확인 → 이 유형과 맞는 종목 / 순위·홈
+type Screen = "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "match" | "ranking";
+
+const KEY = "hero-style:accounts";
+const loadIds = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+};
+const saveIds = (ids: string[]) => {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(ids));
+  } catch {
+    /* 저장 불가 환경 */
+  }
+};
+
+export default function App() {
+  const [screen, setScreen] = useState<Screen>("landing");
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [current, setCurrent] = useState<string>("");
+  const [finished, setFinished] = useState(false);
+  const [error, setError] = useState("");
+  const abort = useRef<AbortController | null>(null);
+
+  // 전에 연결한 계좌가 있으면 결과를 다시 불러와 순위/홈부터
+  useEffect(() => {
+    const ids = loadIds();
+    if (!ids.length) return;
+    Promise.allSettled(ids.map((id) => api.analysis(id))).then((rs) => {
+      const ok = rs.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+      if (!ok.length) return;
+      setAccounts(ok);
+      setCurrent(ok[0].id);
+      setScreen((s) => (s === "landing" ? "ranking" : s));
+    });
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen]);
+
+  const addAccount = useCallback((a: Account) => {
+    setAccounts((prev) => {
+      const next = [...prev.filter((x) => x.id !== a.id), a];
+      saveIds(next.map((x) => x.id));
+      return next;
+    });
+    setCurrent(a.id);
+  }, []);
+
+  const start = async (src: Source) => {
+    setError("");
+    setFinished(false);
+    setScreen("analyzing");
+    const ctl = new AbortController();
+    abort.current = ctl;
+    try {
+      const res = src.kind === "sample" ? await api.analysis(src.id, ctl.signal) : await api.upload(src.file, ctl.signal);
+      addAccount(res);
+      setFinished(true);
+      setTimeout(() => setScreen("done"), 600);
+      setTimeout(() => setScreen("tendency"), 1900);
+    } catch (e) {
+      if (ctl.signal.aborted) return;
+      setError((e as Error).message);
+      setScreen("connect");
+    }
+  };
+
+  const cur = accounts.find((a) => a.id === current) ?? accounts[0];
+  const ranking = accounts[accounts.length - 1]?.result.ranking ?? [];
+
+  return (
+    <main className="phone">
+      {screen === "landing" && <Landing onStart={() => setScreen("connect")} />}
+      {screen === "connect" && <Connect onPick={start} error={error} />}
+      {screen === "analyzing" && (
+        <Analyzing done={finished} onCancel={() => { abort.current?.abort(); setScreen("connect"); }} />
+      )}
+      {screen === "done" && <Done />}
+      {screen === "tendency" && cur && (
+        <Tendency data={cur.result} onBack={() => setScreen("connect")} onNext={() => setScreen("hero")} />
+      )}
+      {screen === "hero" && cur && (
+        <Hero data={cur.result} onExit={() => setScreen("ranking")} onMore={() => setScreen("match")}
+              onRanking={() => setScreen("ranking")} />
+      )}
+      {screen === "match" && cur && <MatchStocks data={cur.result} onBack={() => setScreen("hero")} />}
+      {screen === "ranking" && (
+        <Ranking accounts={accounts} ranking={ranking} asof={accounts[0]?.result.asof ?? ""}
+                 onOpen={(id) => { setCurrent(id); setScreen("hero"); }}
+                 onAdd={() => setScreen("connect")} />
+      )}
+    </main>
+  );
+}

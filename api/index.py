@@ -1,0 +1,90 @@
+"""
+영웅본색 API (FastAPI · Vercel Python 함수)
+
+  GET  /api/health                 상태
+  GET  /api/samples                시연 계좌 3개 요약 (계좌 선택 바텀시트)
+  GET  /api/analyses/{id}          분석 결과 (id 또는 시연 계좌 키: namu / shinhan / hana)
+  POST /api/analyze                거래원장 엑셀 업로드 → 분석 → {id, result}
+  GET  /api/ranking                오늘(전날 기준) 캐릭터 20거래일 수익률 순위
+
+로컬 실행:  uvicorn api.index:app --reload --port 8000   (SUPABASE_URL 이 없으면 PC 파일로 동작)
+"""
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+from service.pipeline import analyze_ledger  # noqa: E402
+from service.store import SAMPLES, get_store  # noqa: E402
+
+app = FastAPI(title="영웅본색 API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+                   allow_methods=["*"], allow_headers=["*"])
+
+store = get_store()
+_snap = {"t": 0.0, "v": None}
+MAX_UPLOAD = 5 * 1024 * 1024
+
+
+def snapshot():
+    """스냅샷은 하루 한 번 바뀌므로 함수 인스턴스 안에서 10분 캐시"""
+    if _snap["v"] is None or time.time() - _snap["t"] > 600:
+        _snap["v"], _snap["t"] = store.latest_snapshot(), time.time()
+    if not _snap["v"]:
+        raise HTTPException(503, "오늘 데이터가 아직 준비되지 않았어요 (배치 실행 전)")
+    return _snap["v"]
+
+
+def _summary(row: dict) -> dict:
+    r = row["result"]
+    t = r["hero"]["type"]
+    key = row.get("sample_key")
+    s = SAMPLES.get(key, {})
+    return {"id": key or row["id"], "broker": row.get("broker") or r["account"]["broker"],
+            "label": row.get("label") or r["account"]["label"], "masked": s.get("masked") or r["account"]["masked"],
+            "asof": r["asof"], "character": t["character"], "type": t["name"], "rank": t["rank"], "ret": t["ret"]}
+
+
+@app.get("/api/health")
+def health():
+    snap = store.latest_snapshot()
+    return {"ok": True, "asof": snap["asof"] if snap else None, "store": type(store).__name__}
+
+
+@app.get("/api/samples")
+def samples():
+    return [_summary(r) for r in store.sample_analyses()]
+
+
+@app.get("/api/analyses/{aid}")
+def get_analysis(aid: str):
+    row = store.get_analysis(aid)
+    if not row:
+        raise HTTPException(404, "분석 결과를 찾을 수 없어요")
+    return {"id": row.get("sample_key") or row["id"], "result": row["result"]}
+
+
+@app.post("/api/analyze")
+async def analyze(file: UploadFile = File(...), broker: str = Form("직접 연결"), label: str = Form("거래원장")):
+    if not (file.filename or "").lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(400, "엑셀(.xlsx) 거래원장만 올릴 수 있어요")
+    data = await file.read()
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "파일이 너무 커요 (5MB 이하)")
+    try:
+        result = analyze_ledger(data, store, snapshot(), broker=broker, label=label)
+    except (ValueError, KeyError) as e:
+        raise HTTPException(422, f"원장을 분석할 수 없어요: {e}")
+    aid = store.save_analysis({"broker": broker, "label": label, "asof": result["asof"], "result": result})
+    return {"id": aid, "result": result}
+
+
+@app.get("/api/ranking")
+def ranking():
+    snap = snapshot()
+    return {"asof": snap["asof"], "ranking": snap["ranking"]}

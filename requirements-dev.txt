@@ -1,0 +1,6 @@
+# PC 개발 · 배치(GitHub Actions) · 기능 1 스크립트용
+-r requirements.txt
+pykrx>=1.2
+matplotlib>=3.7
+scipy>=1.10
+uvicorn>=0.30

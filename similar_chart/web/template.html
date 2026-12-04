@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>영웅본색 · 내 매매 성향</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--ink:#202020;--sub:#6b7684;--muted:#8b95a1;--line:#e5e8eb;--up:#f04452;--down:#3182f6;--upDark:#9d342f}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f4f6;font-family:Pretendard,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#000;-webkit-font-smoothing:antialiased}
+.phone{width:440px;max-width:100%;margin:0 auto;background:#fff;min-height:100vh;position:relative;overflow:hidden}
+.screen{display:none;padding-bottom:40px}
+.screen.on{display:block}
+button{font-family:inherit;cursor:pointer}
+.up{color:var(--up)}.down{color:var(--down)}
+
+/* ── 영웅 확인 ── */
+.acct{text-align:center;color:var(--muted);font-size:13px;font-weight:500;padding-top:46px}
+.hello{text-align:center;font-size:20px;font-weight:500;margin:4px 0 21px}
+.hero{width:320px;margin:0 auto;border-radius:20px;padding:30px 20px;display:flex;flex-direction:column;align-items:center;gap:38px}
+.hero .t1{font-size:20px;font-weight:500;text-align:center}
+.hero .t2{font-size:40px;font-weight:700;text-align:center;margin-top:6px}
+.hero img{width:197px;height:197px;object-fit:contain;display:block;margin:34px auto 0}
+.quote{display:flex;justify-content:space-between;align-items:flex-start;width:100%;gap:8px}
+.quote i{font-style:normal;font-size:28px;line-height:1;color:rgba(0,0,0,.3)}
+.quote span{font-size:15px;font-weight:500;line-height:1.7;text-align:center;flex:1}
+.pills{display:flex;justify-content:center;gap:11px;margin:16px 0 34px}
+.pill{border:1px solid #d1d6db;border-radius:40px;height:32px;padding:0 14px;display:flex;align-items:center;gap:6px;font-size:14px;background:#fff;color:#000}
+.pill svg{width:15px;height:15px}
+.pill.liked svg path{fill:#f04452;stroke:#f04452}
+.body{padding:0 35px 0 35px;display:flex;flex-direction:column;gap:25px}
+.instinct b{font-size:18px;font-weight:700;display:block;margin-bottom:12px}
+.instinct ul{margin:0;padding-left:22px;color:var(--muted);font-size:17px;line-height:1.45}
+.box{border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:15px}
+.box h3{margin:0;font-size:16px;font-weight:700}
+.stock{display:flex;align-items:center;gap:18px;padding:6px 0}
+.stock .rk{font-size:17px;font-weight:700;color:var(--ink);width:10px}
+.logo{width:37px;height:37px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;flex:none}
+.stock .nm{font-size:18px;font-weight:700;color:var(--ink)}
+.btn{background:var(--ink);color:#fff;border:0;border-radius:14px;height:56px;width:100%;font-size:16px;font-weight:500}
+.rt-head{display:grid;grid-template-columns:38px 1fr auto;font-size:13px;font-weight:700;color:#606060;padding:0 5px 8px;border-bottom:1px solid #dcdcdc;margin-top:15px}
+.rt-row{display:grid;grid-template-columns:38px 49px 1fr auto;align-items:center;height:50px;margin-top:5px}
+.rt-row .n{font-size:15px;font-weight:500;color:#606060;padding-left:11px}
+.ava{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ava img{width:70%;height:70%;object-fit:contain}
+.rt-row .who b{display:block;font-size:17px;color:var(--ink)}
+.rt-row .who small{font-size:13px;color:var(--sub);font-weight:500}
+.rt-row .r{font-size:18px;font-weight:700;padding-right:7px}
+.note{font-size:12px;color:var(--muted);letter-spacing:-.24px;line-height:1.6;padding:15px 4px}
+.note b{display:block}
+.note ul{margin:0;padding-left:18px}
+
+/* ── 상단 바 ── */
+.top{height:118px;padding-top:70px;border-bottom:1px solid #f2f4f6;position:relative}
+.top .back{position:absolute;left:12px;top:70px;width:48px;height:48px;border:0;background:none;display:flex;align-items:center;justify-content:center}
+.top h2{margin:0;text-align:center;font-size:18px;font-weight:700;line-height:48px}
+
+/* ── 이 유형과 맞는 종목 ── */
+.wrap{padding:20px 22px 0}
+.tiles{display:grid;grid-template-columns:175px 175px;justify-content:space-between}
+.tile{height:175px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tile .lb{font-size:13px;color:#4e5968;font-weight:500}
+.tile .nm{font-size:24px;font-weight:700;margin-top:2px}
+.tile img{width:77px;height:84px;object-fit:contain;margin-top:4px}
+.tile.stat{background:#f7f8fa;gap:26px}
+.tile.stat div{text-align:center}
+.tile.stat .v{font-size:24px;font-weight:700;margin-top:4px}
+.card{border:1px solid var(--line);border-radius:20px;padding:26px 21px;margin-top:30px}
+.card .hd{display:flex;justify-content:space-between;align-items:baseline}
+.card .hd b{font-size:18px;font-weight:700}
+.card .hd small{font-size:13px;color:#6b7684}
+.big{font-size:26px;font-weight:700;margin:12px 0 18px}
+.chart{border-radius:12px;padding:7px 12px 8px}
+.chart svg{display:block;width:100%;height:auto}
+.chart .ax{display:flex;justify-content:space-between;font-size:12px;color:#6b7684;margin-top:6px}
+.top3 .it{padding:20px 0;border-bottom:1px solid #eceef1}
+.top3 .it:last-child{border-bottom:0;padding-bottom:4px}
+.top3 .row{display:flex;align-items:center;gap:18px}
+.top3 .row .rk{font-size:17px;font-weight:700;width:11px}
+.top3 .row .nm{font-size:18px;font-weight:700;flex:1}
+.top3 .row .px{font-size:15px;font-weight:700}
+.top3 .chart{margin-top:10px;background:#f4f6fa}
+
+/* ── 영웅 순위 ── */
+.rk-top{background:linear-gradient(180deg,#eeebef 0%,#f6f4f7 60%,#fff 100%);padding:70px 24px 18px}
+.rk-top .t{display:flex;justify-content:space-between;align-items:center}
+.rk-top h1{margin:0;font-size:28px;font-weight:700}
+.bell{position:relative;width:28px;height:28px}
+.bell:after{content:"";position:absolute;right:1px;top:1px;width:6px;height:6px;border-radius:50%;background:#f04452}
+.rk-top .sub{display:flex;justify-content:space-between;margin:30px 0 16px;font-size:16px;font-weight:700}
+.rk-top .sub small{font-weight:500;color:#6b7684;font-size:13px}
+.mycard{background:#fff;border-radius:20px;padding:20px 20px 16px;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+.mycard .a{display:flex;justify-content:space-between;font-size:13px;color:#4e5968;font-weight:500}
+.mycard .m{display:flex;align-items:center;gap:14px;margin:16px 0 16px}
+.mycard .m .ava{width:56px;height:56px}
+.mycard .m b{display:block;font-size:22px;font-weight:700}
+.mycard .m small{font-size:13px;color:#6b7684}
+.mycard .m .v{margin-left:auto;font-size:24px;font-weight:700}
+.mycard .f{border-top:1px solid #f0f1f3;padding-top:14px;font-size:13px;color:#333}
+.dots{display:flex;justify-content:center;gap:5px;margin-top:20px}
+.dots i{width:6px;height:6px;border-radius:3px;background:#d1d6db}.dots i:first-child{width:18px;background:#202020}
+.allhd{display:flex;justify-content:space-between;align-items:baseline;padding:28px 24px 4px}
+.allhd b{font-size:17px}.allhd small{font-size:13px;color:#6b7684}
+.lst{padding:0 24px}
+.lr{display:grid;grid-template-columns:36px 54px 1fr auto;align-items:center;height:68px}
+.lr .n{font-size:15px;color:#6b7684;font-weight:500;padding-left:4px}
+.lr .n.best{color:#000;font-weight:700}
+.lr .ava{width:40px;height:40px}
+.lr b{font-size:17px;font-weight:700}
+.badge{display:inline-block;background:#202020;color:#fff;font-size:11px;font-weight:600;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:2px}
+.lr small{display:block;font-size:13px;color:#6b7684;margin-top:2px}
+.lr .v{font-size:16px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="phone">
+  <section class="screen" id="home"></section>
+  <section class="screen" id="stocks"></section>
+  <section class="screen" id="rank"></section>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+
+// Figma '영웅본색' 캐릭터 카드 색 (캐릭터 행 배경 · 순위 아이콘 배경)
+const HERO = {
+  "여포":   {img:"img/yeopo.png",      bg:"#fdeeed", tile:"#f9e8e6", ava:"#f9e3e1"},
+  "관우":   {img:"img/gwanwoo.png",    bg:"#e5ede1", tile:"#e9f0e5", ava:"#e5ede1"},
+  "장비":   {img:"img/jangbi.png",     bg:"#f0dbd0", tile:"#f3e3da", ava:"#f0dbd0"},
+  "유비":   {img:"img/yubi.png",       bg:"#e9f1d9", tile:"#edf4e1", ava:"#e9f1d9"},
+  "조자룡": {img:"img/jowoon.png",     bg:"#dfeef9", tile:"#e5f1fa", ava:"#dfeef9"},
+  "제갈량": {img:"img/jegalryang.png", bg:"#dbefe7", tile:"#e2f2eb", ava:"#dbefe7"},
+  "조조":   {img:"img/jojo.png",       bg:"#dde6f4", tile:"#e4ebf6", ava:"#dde6f4"},
+  "동탁":   {img:"img/dongtak.png",    bg:"#ecd6e3", tile:"#f0dee8", ava:"#ecd6e3"},
+  "초선":   {img:"img/choseon.png",    bg:"#fbe1e8", tile:"#fce7ec", ava:"#fbe1e8"},
+  "순욱":   {img:"img/sunuk.png",      bg:"#e1f2f2", tile:"#e7f5f5", ava:"#e1f2f2"},
+};
+const LOGO_COLORS = ["#1428a0","#e4002b","#005eb8","#00a651","#f37321","#6b3fa0","#0a7e8c","#c8102e","#2d2d2d","#00704a"];
+
+const $ = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstChild; };
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = (v, sign = true) => (sign && v > 0 ? "+" : "") + v.toFixed(2) + "%";
+const cls = (v) => v >= 0 ? "up" : "down";
+const won = (v) => Math.round(v).toLocaleString("ko-KR") + "원";
+const hero = (name) => HERO[name] || {img:"", bg:"#f2f4f6", tile:"#f2f4f6", ava:"#f2f4f6"};
+function logo(name, code) {
+  const c = LOGO_COLORS[[...code].reduce((a, ch) => a + ch.charCodeAt(0), 0) % LOGO_COLORS.length];
+  return `<span class="logo" style="background:${c}">${esc(name.slice(0, 1))}</span>`;
+}
+function ava(name, size) {
+  const h = hero(name);
+  return `<span class="ava" style="background:${h.ava}${size ? `;width:${size}px;height:${size}px` : ""}"><img src="${h.img}" alt="${esc(name)}"></span>`;
+}
+
+// 선 그래프 (SVG). zero=true 면 0% 점선
+function lineChart(vals, {w = 328, h = 54, stroke, fill, zero = false} = {}) {
+  const lo = Math.min(...vals, zero ? 0 : Infinity), hi = Math.max(...vals, zero ? 0 : -Infinity);
+  const pad = 4, rng = hi - lo || 1;
+  const X = (i) => pad + i * (w - 2 * pad) / (vals.length - 1);
+  const Y = (v) => pad + (hi - v) / rng * (h - 2 * pad);
+  const pts = vals.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const base = zero ? Y(0) : h;
+  const area = `${X(0)},${base} ${pts} ${X(vals.length - 1)},${base}`;
+  const last = vals.length - 1;
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <polygon points="${area}" fill="${fill}"/>
+    ${zero ? `<line x1="${pad}" x2="${w - pad}" y1="${Y(0)}" y2="${Y(0)}" stroke="${stroke}" stroke-opacity=".45" stroke-dasharray="3 3"/>` : ""}
+    <polyline points="${pts}" fill="none" stroke="${stroke}" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="${X(last)}" cy="${Y(vals[last])}" r="2.6" fill="${stroke}"/></svg>`;
+}
+
+const NOTE = `<div class="note"><b>알려드립니다!</b><ul>
+  <li>과거의 운용실적이 미래의 수익률을 보장하는 것은 아닙니다.</li>
+  <li>본 서비스에서 제공하는 분석 정보는 투자 참고사항이며, 특정 종목의 추천이나 투자 권유를 목적으로 하지 않습니다.</li>
+  <li>모든 투자에 대한 최종 판단과 그에 따른 책임은 투자자 본인에게 있습니다.</li></ul></div>`;
+const BACK = `<svg width="24" height="24" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="#191f28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+function render() {
+  const d = DATA, t = d.type, H = hero(t.character);
+  const myRank = d.ranking.find(r => r.character === t.character);
+  const total = d.type_table.reduce((a, r) => a + r.n, 0);
+
+  // ── 1. 영웅 확인 ──
+  document.getElementById("home").innerHTML = `
+    <div class="acct">${esc(d.account || "유사 차트 분석")} · 매수 ${total}건</div>
+    <div class="hello">${esc(d.user)}님의 매매 성향은</div>
+    <div class="hero" style="background:radial-gradient(72% 55% at 50% 55%, #fff 0%, ${H.bg} 100%)">
+      <div><div class="t1">${esc(t.title)}</div><div class="t2">${esc(t.character)}</div>
+        <img src="${H.img}" alt="${esc(t.character)}"></div>
+      <div class="quote"><i>“</i><span>${esc(t.quote)}</span><i>”</i></div>
+    </div>
+    <div class="pills">
+      <button class="pill" id="like"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="#000" stroke-width="2"/></svg><span>5</span></button>
+      <button class="pill" id="share"><svg viewBox="0 0 24 24"><path d="M12 15V3m0 0l-4 4m4-4l4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>공유하기</button>
+    </div>
+    <div class="body">
+      <div class="instinct"><b>${esc(t.character)} 본능은 ${esc(t.name)}</b>
+        <ul><li>${esc(t.desc)}</li><li>매수 ${total}건 중 ${t.n}건(${t.share}%)이 이 모양</li></ul></div>
+      <div class="box"><h3>이 유형과 맞는 종목</h3>
+        <div>${d.portfolio.slice(0, 3).map(p => `<div class="stock"><span class="rk">${p.rank}</span>${logo(p.name, p.code)}<span class="nm">${esc(p.name)}</span></div>`).join("")}</div>
+        <button class="btn" data-go="stocks">더 보기</button></div>
+      <div class="box" style="gap:0"><h3>지난 20거래일 수익률 순위</h3>
+        <div class="rt-head"><span>순위</span><span style="padding-left:49px">팀</span><span>수익률</span></div>
+        ${d.ranking.slice(0, 3).map(r => `<div class="rt-row"><span class="n">${r.rank}</span>${ava(r.character)}
+          <span class="who"><b>${esc(r.character)}</b><small>${esc(r.name)}</small></span>
+          <span class="r" style="color:${r.ret >= 0 ? "var(--upDark)" : "var(--down)"}">${pct(r.ret, false)}</span></div>`).join("")}
+        <button class="btn" style="margin-top:30px" data-go="rank">전체 순위 확인하기</button></div>
+      ${NOTE}
+    </div>`;
+
+  // ── 2. 이 유형과 맞는 종목 ──
+  const s = myRank.series;
+  document.getElementById("stocks").innerHTML = `
+    <div class="top"><button class="back" data-go="home" aria-label="뒤로">${BACK}</button><h2>이 유형과 맞는 종목</h2></div>
+    <div class="wrap">
+      <div class="tiles">
+        <div class="tile" style="background:${H.tile}"><span class="lb">${esc(t.name)}</span><span class="nm">${esc(t.character)}</span><img src="${H.img}" alt=""></div>
+        <div class="tile stat"><div><div class="lb">20거래일 수익률 순위</div><div class="v">${myRank.rank}위</div></div>
+          <div><div class="lb">20거래일 수익률</div><div class="v ${cls(myRank.ret)}">${pct(myRank.ret, false)}</div></div></div>
+      </div>
+      <div class="card"><div class="hd"><b>영웅 수익률</b><small>20거래일 기준</small></div>
+        <div class="big" style="color:${myRank.ret >= 0 ? "var(--upDark)" : "var(--down)"}">${pct(myRank.ret)}</div>
+        <div class="chart" style="background:${myRank.ret >= 0 ? "#fdf3f2" : "#f1f5fd"}">
+          ${lineChart(s, {stroke: myRank.ret >= 0 ? "#b5443e" : "#2f6fd6", fill: myRank.ret >= 0 ? "rgba(225,110,100,.16)" : "rgba(49,130,246,.14)", zero: true})}
+          <div class="ax"><span>${myRank.dates[0]}</span><span>${myRank.dates[myRank.dates.length - 1]}</span></div></div>
+        <div style="font-size:12px;color:#8b95a1;margin-top:12px;line-height:1.5">${esc(myRank.dates[0])}에 그때 차트로 고른 ${esc(t.character)} 3종목(${myRank.holdings.map(h => esc(h.name)).join(", ")})을 같은 비중으로 샀을 때</div>
+      </div>
+      <div class="card top3" style="padding-bottom:16px"><div class="hd"><b>종목 TOP 3</b><small>최근 20영업일 기준</small></div>
+        ${d.portfolio.slice(0, 3).map(p => `<div class="it">
+          <div class="row"><span class="rk">${p.rank}</span>${logo(p.name, p.code)}<span class="nm">${esc(p.name)}</span><span class="px">${won(p.close)}</span></div>
+          <div class="chart">${lineChart(p.closes, {h: 32, stroke: "#3d6fb6", fill: "rgba(61,111,182,.14)"})}
+            <div class="ax"><span>${p.dates[0]}</span><span>일별 종가</span><span>${p.dates[p.dates.length - 1]}</span></div></div>
+          </div>`).join("")}
+      </div>
+      ${NOTE}
+    </div>`;
+
+  // ── 3. 영웅 순위 ──
+  document.getElementById("rank").innerHTML = `
+    <div class="rk-top">
+      <div class="t"><h1>영웅 순위</h1><span class="bell"><svg width="28" height="28" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 1.5h-15L6 17zM10 20.5a2 2 0 0 0 4 0" fill="none" stroke="#191f28" stroke-width="1.8" stroke-linejoin="round"/></svg></span></div>
+      <div class="sub"><span>내 영웅의 수익률</span><small>1 / 1</small></div>
+      <div class="mycard">
+        <div class="a"><span>${esc(d.account || "유사 차트 분석")}</span><span>${esc(d.user)}</span></div>
+        <div class="m">${ava(t.character, 56)}<div><b>${esc(t.character)}</b><small>20거래일 수익률</small></div>
+          <span class="v ${cls(myRank.ret)}">${pct(myRank.ret)}</span></div>
+        <div class="f">전체 영웅 ${d.ranking.length} 명 중 <b>${myRank.rank} 위</b></div>
+      </div>
+      <div class="dots"><i></i></div>
+    </div>
+    <div class="allhd"><b>전체 영웅 순위</b><small>20거래일 수익률 순</small></div>
+    <div class="lst">${d.ranking.map(r => `<div class="lr">
+      <span class="n ${r.rank <= 3 ? "best" : ""}">${r.rank}</span>${ava(r.character)}
+      <div><b>${esc(r.character)}</b>${r.character === t.character ? '<span class="badge">내 영웅</span>' : ""}<small>${esc(r.name)}</small></div>
+      <span class="v ${cls(r.ret)}">${pct(r.ret)}</span></div>`).join("")}</div>
+    <div style="padding:8px 24px 0"><button class="btn" data-go="home">내 성향 다시 보기</button></div>`;
+}
+
+function go(id) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("on", s.id === id));
+  window.scrollTo(0, 0);
+}
+render();
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-go]");
+  if (b) { location.hash = b.dataset.go; }
+  const like = e.target.closest("#like");
+  if (like) { like.classList.toggle("liked"); const n = like.querySelector("span"); n.textContent = +n.textContent + (like.classList.contains("liked") ? 1 : -1); }
+  if (e.target.closest("#share") && navigator.share) navigator.share({title: document.title, url: location.href}).catch(() => {});
+});
+window.addEventListener("hashchange", () => go(location.hash.slice(1) || "home"));
+go(location.hash.slice(1) || "home");
+</script>
+</body>
+</html>

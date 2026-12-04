@@ -1,0 +1,32 @@
+name: daily-snapshot
+
+# 평일 18:00 KST (09:00 UTC) — 장 마감 뒤 시세·스냅샷·시연 계좌 갱신
+on:
+  schedule:
+    - cron: "0 9 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      skip_prices:
+        description: "시세 받기 건너뛰기 (스냅샷·시연 계좌만 다시 계산)"
+        type: boolean
+        default: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: batch
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          KRX_ID: ${{ secrets.KRX_ID }}
+          KRX_PW: ${{ secrets.KRX_PW }}
+          TZ: Asia/Seoul
+        run: python -m batch.daily ${{ inputs.skip_prices && '--skip-prices' || '' }}

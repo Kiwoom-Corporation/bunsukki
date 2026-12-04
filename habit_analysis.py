@@ -717,7 +717,7 @@ def read_ledger(path, sheet=0, strict: bool = True) -> pd.DataFrame:
     unknown = sorted(set(names) - set(mapping))
     if unknown and strict:
         raise KeyError(f"종목코드를 모르는 종목: {unknown} → {NAME_CODE_CSV} 에 name,code 를 추가하세요.")
-    qty = df["수량"].astype(int)
+    qty = df["수량"].astype(float)          # 소수점 거래(예: 0.56주)가 있는 원장도 있음 → 정수로 자르지 않는다
     amount = df["거래금액"].astype(float)
     price = df["단가"].astype(float) if "단가" in df else amount / qty
     out = pd.DataFrame({

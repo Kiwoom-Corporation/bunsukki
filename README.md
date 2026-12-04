@@ -1,5 +1,7 @@
 # 매매 습관 분석기 (기능 1)
 
+> 서비스(영웅본색: React + FastAPI + Supabase + Vercel) 구조와 배포는 [DEPLOY.md](DEPLOY.md)
+
 내 체결 내역(마이데이터)을 실제 일봉 위에 올려서, **어떤 차트 상태에서 사고파는지** 습관을 찾아낸다.
 분석기가 제대로 작동하는지는 "습관을 일부러 심은 봇"으로 검증한다. 차트는 진짜, 매매만 가짜.
 
@@ -34,7 +36,7 @@ perf = habit_performance(trades_df, prices_by_code)   # 습관별 성과
 ## 실행 순서
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # 기능 1·2 스크립트 (requirements.txt 는 Vercel API용 최소 목록)
 
 # 0) 코드 동작 확인 (인터넷 불필요, 합성 시세)
 python tests/test_core.py

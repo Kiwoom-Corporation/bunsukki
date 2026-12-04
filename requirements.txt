@@ -1,4 +1,7 @@
-pykrx>=1.2
+# Vercel API 실행에 필요한 패키지만 (Vercel이 이 파일을 읽어 설치한다)
+# 시세 다운로드·그림·배치는 requirements-dev.txt
+fastapi>=0.115
+python-multipart>=0.0.9
 pandas>=2.0
 numpy>=1.24
-matplotlib>=3.7
+openpyxl>=3.1
