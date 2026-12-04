@@ -3,6 +3,8 @@
 
   ① 종목 마스터 갱신 (코스피·코스닥 전 종목 이름, 코스피200 여부)
   ② 시세 갱신 → Supabase Storage prices/adj, prices/raw (받아 둔 파일에 이어 붙이기)
+     대상: 코스피200 구성종목(수정주가) + 시연 원장 종목(수정주가·원주가)
+     기간: 받아 둔 마지막 날 14일 전 ~ 실행일 / 처음이면 2020-08-01 ~ 실행일
   ③ 코스피200 스냅샷 (20거래일 선 · 캐릭터 포트폴리오 · 20거래일 순위)
   ④ 시연 계좌 3개 다시 분석 (순위가 매일 바뀌므로)
 
@@ -69,7 +71,9 @@ def refresh(store: SupabaseStore, code: str, end: str, raw: bool) -> str:
     new = download_prices(code, since, end, adjusted=not raw)
     if new.empty:
         return "same"
-    ov = old.index.intersection(new.index)
+    # 기존 파일의 마지막 날은 비교에서 뺀다: 장중에 받았다면 그날 값은 종가가 아니라 임시 값이라
+    # 다음 날 받은 최종 종가와 달라도 '수정주가 기준이 바뀌었다'는 뜻이 아니다 (새 값으로 덮어씀)
+    ov = old.index[:-1].intersection(new.index)
     same = len(ov) > 0 and (abs(new.loc[ov, "close"] / old.loc[ov, "close"] - 1) < 1e-3).all()
     if same:
         df = pd.concat([old[old.index < new.index[0]], new])
