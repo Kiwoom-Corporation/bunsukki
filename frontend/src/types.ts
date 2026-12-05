@@ -118,6 +118,7 @@ export interface AnalysisResult {
       name: string;
       date: string;
       shape: ShapeRef;
+      line?: (number | null)[]; // 매수 직전 20거래일 선 (정규화한 모양, 가격 아님)
       match: { code: string; name: string; score: number } | null;
     }[];
   };
