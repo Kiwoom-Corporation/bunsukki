@@ -117,7 +117,11 @@ export default function App() {
   const charInfo = chars?.characters.find((c) => c.key === charKey);
   const charView: HeroView | null =
     chars && charInfo ? { ...charInfo, portfolio: chars.portfolios[charKey] ?? [], ranking: chars.ranking } : null;
-  const ranking = accounts[accounts.length - 1]?.result.ranking ?? [];
+  // 전체 순위와 그 날짜는 같은 결과에서: 계좌들 중 가장 최근 기준일(asof)의 결과를 쓴다
+  const latest = accounts.reduce<Account | undefined>(
+    (best, a) => (!best || a.result.asof > best.result.asof ? a : best), undefined);
+  const ranking = latest?.result.ranking ?? [];
+  const rankingAsof = latest?.result.asof ?? "";
 
   return (
     <main className="phone">
@@ -141,7 +145,7 @@ export default function App() {
       )}
       {screen === "charMatch" && charView && <MatchStocks view={charView} onBack={() => setScreen("character")} />}
       {screen === "ranking" && (
-        <Ranking accounts={accounts} ranking={ranking} asof={accounts[0]?.result.asof ?? ""}
+        <Ranking accounts={accounts} ranking={ranking} asof={rankingAsof}
                  onOpen={(id) => { setCurrent(id); setScreen("hero"); }}
                  onPick={pickCharacter}
                  onAdd={() => setScreen("connect")} />
