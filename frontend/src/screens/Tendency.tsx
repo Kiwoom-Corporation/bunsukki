@@ -66,12 +66,16 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
   const s = t.stocks[si];
   // 차트 위 등락률: 사례 차트면 그 구간, 아니면(예전 결과) 최근 1년
   const change = s?.candle ? s.candle.c[s.candle.c.length - 1] / s.candle.c[0] - 1 : s?.change ?? null;
+  // 제목 밑엔 '우연이라면 …' 통계 문장, 차트 분석 첫 줄엔 조건 설명(desc)
+  const hasRate = t.base != null && t.obs != null && t.insights.length > 0;
+  const lead = hasRate ? t.insights[0].replace(/\.$/, "") : t.desc;
+  const notes = hasRate ? [t.desc, ...t.insights.slice(1)] : t.insights;
   return (
     <div className="page">
       <div className="t-head">
         <h1>{t.title}</h1>
         <h2>{t.level === "습관" ? "습관이 있어요" : "경향이 보여요"}</h2>
-        <p className="t-cond">{t.desc}</p>
+        <p className="t-cond">{lead}</p>
       </div>
 
       {s && (
@@ -115,19 +119,19 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
         </div>
       )}
 
+      <Judge t={t} notes={notes} />
+
       <Perf t={t} horizon={horizon} />
 
-      {t.insights.length > 0 && (
-        <div className="card analysis">
-          <h4>
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
-              <path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z" fill="none" stroke="#191f28" strokeWidth="1.8" strokeLinejoin="round" />
-            </svg>
-            차트 분석
-          </h4>
-          <ul>{t.insights.map((x, i) => <li key={i}>{x}</li>)}</ul>
-        </div>
-      )}
+      <div className="card analysis">
+        <h4>
+          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
+            <path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z" fill="none" stroke="#191f28" strokeWidth="1.8" strokeLinejoin="round" />
+          </svg>
+          차트 분석
+        </h4>
+        {/* 차트 분석 문구는 따로 채울 자리 */}
+      </div>
       <Note />
     </div>
   );
@@ -153,6 +157,52 @@ function CaseLegend({ c, side }: { c: CaseChart; side: "buy" | "sell" }) {
       ))}
     </div>
   );
+}
+
+// 우연 대비 판정: 확신도·보정 배율 + 근거 문구 (3단계 바·점수 배지는 없음)
+function Judge({ t, notes }: { t: T; notes: string[] }) {
+  const sc = score(t);
+  if (!sc && notes.length === 0) return null;
+  const less = t.tail === "less";
+  return (
+    <div className="card judge">
+      <h4>통계 판정</h4>
+      {notes.length > 0 && <ul>{notes.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+      {sc && (
+        <>
+          <div className="judge-tiles">
+            <div><small>확신도</small><b>{(sc.conf * 100).toFixed(1)}%</b></div>
+            <div><small>강도(보정 배율)</small><b>{sc.lift.toFixed(2)}배</b></div>
+          </div>
+          <p className="judge-note">
+            확신도 = 이 {t.level === "습관" ? "습관" : "경향"}이 우연보다 {less ? "드물게" : "자주"} 나타났을 확률이에요.
+            {t.level !== "습관" && " 아직 매매가 적어 확실하진 않아요."}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+// 확신도: 실제 비율 ~ Beta(k+1, n-k+1) 일 때 우연 비율(base)보다 클(less면 작을) 확률
+// 보정 배율: 우연 비율 쪽으로 PRIOR건만큼 당긴 비율 ÷ 우연 비율 (건수가 적을수록 1배 쪽으로 줄어듦)
+const PRIOR = 10;
+function score(t: T): { conf: number; lift: number } | null {
+  const { n, k, base } = t;
+  if (base == null || !(base > 0 && base < 1) || !(n > 0)) return null;
+  const a = k + 1, b = n - k + 1, N = 4000;
+  const xs = Array.from({ length: N - 1 }, (_, j) => (j + 1) / N);
+  const ld = xs.map((x) => (a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x));
+  const m = Math.max(...ld);
+  let tot = 0, above = 0;
+  xs.forEach((x, j) => {
+    const w = Math.exp(ld[j] - m);
+    tot += w;
+    if (x > base) above += w;
+  });
+  const pGreater = tot > 0 ? above / tot : 0.5;
+  const shrunk = (k + PRIOR * base) / (n + PRIOR);
+  return { conf: t.tail === "less" ? 1 - pGreater : pGreater, lift: shrunk / base };
 }
 
 // 가운데가 0: 플러스는 오른쪽 빨강, 마이너스는 왼쪽 파랑 (Figma 경향 화면)
