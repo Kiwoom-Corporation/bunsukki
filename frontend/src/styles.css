@@ -233,3 +233,6 @@ img { display: block; }
 .sw.buy { background: #f04452; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .sw.sell { background: #3182f6; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .sw.dot { background: #f04452; border-radius: 50%; }
+.sw.span { opacity: .18; }
+.sw.line { height: 2px; border-radius: 1px; }
+.sw.dash { height: 0; border-radius: 0; border-top: 1.5px dashed; opacity: .75; }

@@ -14,8 +14,24 @@ export interface TendencyStock {
   closes: number[];
   change: number | null; // 기간 등락률 (0.1 = 10%)
   marks: string[]; // 이 패턴으로 매매한 날
-  // 캔들 습관(급등·장대양봉·장대음봉 다음 날): 가장 최근 사례 앞 30 ~ 뒤 10거래일
-  candle?: { dates: string[]; o: number[]; h: number[]; l: number[]; c: number[]; trigger: number; trade: number };
+  // 가장 최근 사례 봉 차트 (앞 30 ~ 뒤 10거래일, 신고가는 직전 60거래일까지) + 조건의 근거
+  candle?: CaseChart;
+}
+
+// service/pipeline.py case_chart. 인덱스는 모두 차트 안 위치. (예전 결과에는 marks 이후 항목이 없을 수 있다)
+export interface CaseChart {
+  dates: string[];
+  o: number[];
+  h: number[];
+  l: number[];
+  c: number[];
+  trigger: number; // 조건이 생긴 날 (노란 띠), 없으면 -1
+  trigger_label?: string;
+  trade: number; // 이 사례의 매매일
+  marks?: { i: number; side: "buy" | "sell"; label: string }[];
+  span?: { from: number; to: number; label: string } | null; // 조건을 본 구간 (옅은 띠)
+  lines?: { label: string; values: (number | null)[] }[]; // 이동평균선
+  hlines?: { label: string; value: number; from: number; muted?: boolean }[]; // 가로 기준선 (from ~ 오른쪽 끝, muted = 회색 보조선)
 }
 
 export interface TendencyPerf {

@@ -353,7 +353,7 @@ def _make_habits() -> list[Habit]:
         Habit("B4", "골든크로스 매수", "buy", "greater",
               f"5일선이 20일선을 상향 돌파한 지 {th.golden_cross_window}일 이내에 매수",
               "first_buy", "lookback", _valid, lambda d: d["prev_golden_recent"]),
-        Habit("B5", "신고가 돌파 매수", "buy", "greater", f"전일 종가가 직전 {th.breakout_lookback}일 최고가를 넘었을 때 매수",
+        Habit("B5", "신고가 돌파 매수", "buy", "greater", f"전일 종가가 직전 {th.breakout_lookback}거래일(약 3개월) 최고가를 넘었을 때 매수",
               "first_buy", "lookback", _valid, lambda d: d["prev_breakout"]),
         Habit("S1", "조급한 익절", "sell", "greater",
               f"깊은 손실이 아닐 때, 수익 {th.early_profit_low:.0%}~+{th.early_profit_high:.0%} 구간에서 유독 자주 첫 매도",

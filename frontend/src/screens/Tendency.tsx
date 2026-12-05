@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import CandleChart from "../components/CandleChart";
+import CandleChart, { SPAN_FILL, hlineColor, lineColor } from "../components/CandleChart";
 import LineChart from "../components/LineChart";
 import { Note, TopBar } from "../components/bits";
 import { dot, ratio, short, upDown, won } from "../format";
-import type { AnalysisResult, Tendency as T } from "../types";
+import type { AnalysisResult, CaseChart, Tendency as T } from "../types";
 
 // Figma 최종 · 경향 (기능 1 습관 분석 결과). 가로로 넘기는 1~3페이지.
 export default function Tendency({ data, onBack, onNext }: { data: AnalysisResult; onBack: () => void; onNext: () => void }) {
@@ -64,7 +64,7 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
     setSi(0);
   }, [t.id]);
   const s = t.stocks[si];
-  // 차트 위 등락률: 캔들이면 그 구간(약 40거래일), 아니면 최근 1년
+  // 차트 위 등락률: 사례 차트면 그 구간, 아니면(예전 결과) 최근 1년
   const change = s?.candle ? s.candle.c[s.candle.c.length - 1] / s.candle.c[0] - 1 : s?.change ?? null;
   return (
     <div className="page">
@@ -79,7 +79,7 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
           <div className="chart-head">
             <b>{s.name}</b>
             <span className={upDown(change)}>{ratio(change)}</span>
-            <small>{s.candle ? "가장 최근 사례" : "최근 1년"}</small>
+            <small>{s.candle ? (s.count > 1 ? `${s.count}건 중 가장 최근 사례` : "가장 최근 사례") : "최근 1년"}</small>
           </div>
           {s.candle ? (
             <>
@@ -88,10 +88,7 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
                 <span>{dot(s.candle.dates[0])}</span>
                 <span>{dot(s.candle.dates[s.candle.dates.length - 1])}</span>
               </div>
-              <div className="legend">
-                <span><i className="sw trig" />조건이 생긴 날 ({dot(s.candle.dates[s.candle.trigger]).slice(5)})</span>
-                <span><i className={`sw ${t.side}`} />{t.side === "buy" ? "다음 날 매수" : "다음 날 매도"}</span>
-              </div>
+              <CaseLegend c={s.candle} side={t.side} />
             </>
           ) : (
             <>
@@ -132,6 +129,28 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
         </div>
       )}
       <Note />
+    </div>
+  );
+}
+
+// 사례 차트 범례: 차트에 그린 것만, 그린 순서대로
+function CaseLegend({ c, side }: { c: CaseChart; side: "buy" | "sell" }) {
+  const marks = c.marks ?? [{ i: c.trade, side, label: side === "buy" ? "다음 날 매수" : "다음 날 매도" }];
+  return (
+    <div className="legend">
+      {c.span && <span><i className="sw span" style={{ background: SPAN_FILL }} />{c.span.label}</span>}
+      {c.trigger >= 0 && (
+        <span><i className="sw trig" />{c.trigger_label || "조건이 생긴 날"} ({dot(c.dates[c.trigger]).slice(5)})</span>
+      )}
+      {(c.lines ?? []).map((x) => (
+        <span key={x.label}><i className="sw line" style={{ background: lineColor(x.label) }} />{x.label}</span>
+      ))}
+      {(c.hlines ?? []).map((x) => (
+        <span key={x.label}><i className="sw dash" style={{ borderColor: hlineColor(x.muted) }} />{x.label}</span>
+      ))}
+      {marks.map((m, k) => (
+        <span key={k}><i className={`sw ${m.side}`} />{m.label} ({dot(c.dates[m.i]).slice(5)})</span>
+      ))}
     </div>
   );
 }

@@ -19,8 +19,8 @@ import pandas as pd
 
 from . import ROOT  # noqa: F401  (sys.path 설정)
 import chart_match as cm
-from habit_analysis import (HABITS, SETTINGS, analyze, build_frames, habit_events, habit_performance,
-                            normalize_trades, prepare_ledger, read_ledger, round_trips_fifo, trips_to_frame)
+from habit_analysis import (HABITS, SETTINGS, add_indicators, analyze, build_frames, habit_events,
+                            habit_performance, normalize_trades, prepare_ledger, read_ledger, round_trips_fifo, trips_to_frame)
 
 from .store import Store, normalize_name
 
@@ -28,13 +28,14 @@ H = SETTINGS.perf.horizon            # 20거래일
 MAX_TENDENCIES = 3
 
 # 경향 화면 큰 제목 (Figma '경향': "급락하는 중에 매수 / 경향이 보여요")
-# 전날 캔들(봉)이 조건인 습관: 1년 종가 선으로는 안 보여서, 사례 앞뒤 캔들 차트로 보여 준다
-CANDLE_HABITS = {"B1", "B8", "B9", "S4", "S5"}
-CANDLE_BEFORE, CANDLE_AFTER = 30, 10
+# 경향 차트: 모든 경향을 '가장 최근 사례'의 봉(캔들) 차트 한 가지 형식으로 보여 주고,
+#   조건의 근거(전날 봉, 직전 60일 최고가, 이동평균선, 평균단가, 버틴 기간)를 차트 위에 겹쳐 그린다 → case_chart
+CASE_BEFORE, CASE_AFTER = 30, 10     # 사례 앞 30거래일 ~ 뒤 10거래일 (신고가는 직전 60거래일이 보이게 더 길게)
+CASE_MAX = 120                       # 버틴 기간이 긴 '안 파는' 습관도 최대 120거래일까지만
 
 TITLES = {
     "B1": "급등한 다음 날 매수", "B2": "급락하는 중에 매수", "B3": "물리면 물타기",
-    "B4": "골든크로스에 매수", "B5": "신고가를 넘으면 매수", "B6": "정배열일 때 매수",
+    "B4": "골든크로스에 매수", "B5": "3개월 최고가를 넘으면 매수", "B6": "정배열일 때 매수",
     "B7": "역배열일 때 매수", "B8": "장대양봉 다음 날 매수", "B9": "장대음봉 다음 날 매수",
     "S1": "조금만 올라도 매도", "S2": "크게 물리면 못 팔기", "S3": "하락 추세에도 버티기",
     "S4": "장대양봉이 뜨면 매도", "S5": "장대음봉이 뜨면 매도", "S6": "데드크로스에 바로 매도",
@@ -173,17 +174,16 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
         stocks = []
         for code, c in cnt.most_common(3):
             px = prices[code]["close"]
-            mine = sorted(pd.Timestamp(e["date"]) for e in hit if e["code"] == code)
-            end_i = min(len(px) - 1, px.index.get_loc(mine[-1]) + H)
-            win = px.iloc[max(0, end_i - 249): end_i + 1]          # 최근 1년(250거래일), 마지막 사례 + 20일까지
+            mine = [e for e in hit if e["code"] == code]                       # 날짜순
+            days = [pd.Timestamp(e["date"]) for e in mine]
+            end_i = min(len(px) - 1, px.index.get_loc(days[-1]) + H)
+            win = px.iloc[max(0, end_i - 249): end_i + 1]          # 최근 1년 종가 (예전 화면·요약용)
             first_px = float(win.iloc[0])
-            row = {"code": code, "name": names.get(code, code), "count": c,
-                   "dates": [_d(d) for d in win.index], "closes": [round(float(v)) for v in win],
-                   "change": _f(float(win.iloc[-1]) / first_px - 1),
-                   "marks": [_d(d) for d in mine if d >= win.index[0]]}
-            if h["id"] in CANDLE_HABITS:
-                row["candle"] = candle_window(prices[code], mine[-1])
-            stocks.append(row)
+            stocks.append({"code": code, "name": names.get(code, code), "count": c,
+                           "dates": [_d(d) for d in win.index], "closes": [round(float(v)) for v in win],
+                           "change": _f(float(win.iloc[-1]) / first_px - 1),
+                           "marks": [_d(d) for d in days if d >= win.index[0]],
+                           "candle": case_chart(h["id"], prices[code], frames[code], mine[-1])})
         items.append({**h, "title": TITLES[h["id"]], "level": "경향" if weak else "습관",
                       "perf": perf_out, "stocks": stocks, "insights": insights(h, perf_out, stocks)})
 
@@ -195,15 +195,103 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
                         "avg_ret": _f(tf["ret"].mean()) if len(tf) else None}}
 
 
-def candle_window(px: pd.DataFrame, trade_day: pd.Timestamp) -> dict:
-    """가장 최근 사례 앞 30거래일 ~ 뒤 10거래일 캔들. trigger = 조건이 생긴 날(전날), trade = 매매한 날"""
-    i = px.index.get_loc(trade_day)
-    w = px.iloc[max(0, i - CANDLE_BEFORE): i + CANDLE_AFTER + 1]
-    j = w.index.get_loc(trade_day)
+def _won(v: float) -> str:
+    return f"{round(v):,}원"
+
+
+def case_chart(hid: str, px: pd.DataFrame, frame: pd.DataFrame, ev: dict) -> dict:
+    """
+    가장 최근 사례 하나의 봉 차트 + 조건의 근거.
+      dates·o·h·l·c : 봉 (수정주가)
+      marks         : 매매한 날 [{i, side, label}] (마지막이 이 사례의 매매)
+      trigger       : 조건이 생긴 날(노란 띠) 인덱스, 없으면 -1
+      span          : 조건을 본 구간(옅은 띠) {from, to, label} 또는 None
+      lines         : 이동평균선 [{label, values}]
+      hlines        : 가로 기준선 [{label, value, from, muted?}] (from 부터 오른쪽 끝까지, muted = 회색 보조선)
+    인덱스는 모두 이 차트 안에서의 위치.
+    """
+    th = SETTINGS.th
+    ind = add_indicators(px)
+    idx = px.index
+    hold = "end" in ev                                     # 안 파는 습관(S2·S3): 조건이 생긴 날 ~ 결국 판 날
+    if hold:
+        i0, i = idx.get_loc(pd.Timestamp(ev["date"])), idx.get_loc(pd.Timestamp(ev["end"]))
+        b = min(len(idx) - 1, i + CASE_AFTER)
+        a = max(0, i0 - 20, b - CASE_MAX + 1)
+    else:
+        i = idx.get_loc(pd.Timestamp(ev["date"]))
+        before = th.breakout_lookback + 5 if hid == "B5" else CASE_BEFORE
+        a, b = max(0, i - before), min(len(idx) - 1, i + CASE_AFTER)
+    w = px.iloc[a: b + 1]
+    rel = lambda k: int(k - a)
+    day = pd.Timestamp(idx[i])
+
+    trigger, span, lines, hlines, trig_label = -1, None, [], [], ""
+    side = "buy" if hid.startswith("B") else "sell"
+    marks = [{"i": rel(i), "side": side, "label": "추가 매수" if hid == "B3" else ("매수" if side == "buy" else "매도")}]
+
+    def ma(*ns):
+        for n in ns:
+            v = px["close"].rolling(n).mean().iloc[a: b + 1]
+            lines.append({"label": f"{n}일선", "values": [None if pd.isna(x) else round(float(x)) for x in v]})
+
+    def avg_line(label="평균단가"):
+        v = frame.at[day, "avg_start"] if day in frame.index else np.nan
+        if pd.notna(v):
+            hlines.append({"label": f"{label} {_won(v)}", "value": round(float(v)), "from": 0})
+        return v
+
+    if hid in ("B1", "B8", "B9", "S4", "S5"):              # 전날 봉이 조건
+        trigger = rel(i - 1)
+        if hid == "B1":
+            trig_label = f"급등한 날 {ind['ret1'].iloc[i - 1]:+.1%}"
+        else:
+            body = ind["body"].iloc[i - 1]
+            trig_label = f"{'장대양봉' if body > 0 else '장대음봉'} 몸통 {body:+.1%}"
+    elif hid == "B2":                                      # 직전 5일 급락
+        span = {"from": max(0, rel(i - 5)), "to": rel(i - 1), "label": f"직전 5거래일 {ind['ret5'].iloc[i - 1]:+.1%}"}
+    elif hid == "B5":                                      # 전날 종가 > 그 전 60거래일 최고가
+        L = th.breakout_lookback
+        lvl = float(px["high"].iloc[i - 1 - L: i - 1].max())
+        trigger = rel(i - 1)
+        trig_label = "최고가를 넘은 날"
+        span = {"from": max(0, rel(i - 1 - L)), "to": rel(i - 2), "label": f"직전 {L}거래일 (약 3개월)"}
+        hlines.append({"label": f"{L}거래일 최고가 {_won(lvl)}", "value": round(lvl), "from": span["from"]})
+    elif hid in ("B4", "S6"):                              # 최근 3일 안 골든·데드크로스
+        col = "golden_cross" if hid == "B4" else "dead_cross"
+        ks = [k for k in range(i - th.golden_cross_window, i) if k >= 0 and bool(ind[col].iloc[k])]
+        if ks:
+            trigger = rel(ks[-1])
+        trig_label = "골든크로스" if hid == "B4" else "데드크로스"
+        ma(5, 20)
+    elif hid in ("B6", "B7"):                              # 이평선 배열
+        ma(5, 20, th.long_ma)
+    elif hid in ("B3", "S1"):                              # 평단 대비 손익
+        v = avg_line("매매 전 평균단가")
+        if pd.notna(v) and day in frame.index and pd.notna(frame.at[day, "unrealized"]):
+            marks[-1]["label"] += f" (평단 대비 {frame.at[day, 'unrealized']:+.1%})"
+    elif hid in ("S2", "S3"):                              # 손실 중 버틴 기간
+        v = avg_line()
+        if hid == "S2":
+            if pd.notna(v):
+                hlines.append({"label": f"평단 {th.deep_loss:.0%} 선", "value": round(float(v) * (1 + th.deep_loss)),
+                               "from": 0, "muted": True})
+            span_label = f"평단 {th.deep_loss:.0%} 아래로 물린 뒤 버틴 기간"
+        else:
+            ma(5, 20)
+            span_label = "손실 중 데드크로스 상태로 버틴 기간"
+        span = {"from": max(0, rel(i0)), "to": rel(i), "label": f"{span_label} ({ev.get('days', i - i0)}거래일)"}
+        ep = frame.at[day, "ep"] if day in frame.index else np.nan
+        if pd.notna(ep):                                   # 이 포지션을 처음 산 날이 차트 안이면 같이 표시
+            fb = frame.index[(frame["ep"] == ep) & frame["first_buy"]]
+            if len(fb) and fb[0] >= w.index[0]:
+                marks.insert(0, {"i": rel(idx.get_loc(fb[0])), "side": "buy", "label": "매수"})
+
     return {"dates": [_d(d) for d in w.index],
             "o": [round(float(v)) for v in w["open"]], "h": [round(float(v)) for v in w["high"]],
             "l": [round(float(v)) for v in w["low"]], "c": [round(float(v)) for v in w["close"]],
-            "trigger": j - 1, "trade": j}
+            "trigger": trigger, "trigger_label": trig_label, "trade": rel(i),
+            "marks": marks, "span": span, "lines": lines, "hlines": hlines}
 
 
 def insights(h: dict, p: dict, stocks: list[dict]) -> list[str]:
