@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import CandleChart, { SPAN_FILL, hlineColor, lineColor } from "../components/CandleChart";
+import CandleChart, { HILITE, SPAN_OPACITY, TRIG_OPACITY, hlineColor, lineColor } from "../components/CandleChart";
 import LineChart from "../components/LineChart";
 import { Note, TopBar } from "../components/bits";
 import { dot, ratio, short, upDown, won } from "../format";
@@ -60,9 +60,13 @@ export default function Tendency({ data, onBack, onNext }: { data: AnalysisResul
 
 function Page({ t, horizon }: { t: T; horizon: number }) {
   const [si, setSi] = useState(0);
+  const [info, setInfo] = useState(false);     // 차트를 누르면 나오는 설명 카드
   useEffect(() => {
     setSi(0);
   }, [t.id]);
+  useEffect(() => {
+    setInfo(false);
+  }, [t.id, si]);
   const s = t.stocks[si];
   // 차트 위 등락률: 사례 차트면 그 구간, 아니면(예전 결과) 최근 1년
   const change = s?.candle ? s.candle.c[s.candle.c.length - 1] / s.candle.c[0] - 1 : s?.change ?? null;
@@ -83,12 +87,9 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
           </div>
           {s.candle ? (
             <>
-              <CandleChart data={s.candle} side={t.side} />
-              <div className="axis-row">
-                <span>{dot(s.candle.dates[0])}</span>
-                <span>{dot(s.candle.dates[s.candle.dates.length - 1])}</span>
-              </div>
-              <CaseLegend c={s.candle} side={t.side} />
+              <CandleChart data={s.candle} side={t.side} onTap={() => setInfo((v) => !v)}
+                           overlay={info && <CaseInfo c={s.candle} side={t.side} />} />
+              <p className="cc-hint">차트를 누르면 설명이 나와요 · 옆으로 밀면 이전·이후 흐름</p>
             </>
           ) : (
             <>
@@ -131,14 +132,16 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
   );
 }
 
-// 사례 차트 범례: 차트에 그린 것만, 그린 순서대로
-function CaseLegend({ c, side }: { c: CaseChart; side: "buy" | "sell" }) {
+// 사례 차트 설명 카드 (차트를 누르면 나옴): 차트에 그린 것만, 그린 순서대로
+function CaseInfo({ c, side }: { c: CaseChart; side: "buy" | "sell" }) {
   const marks = c.marks ?? [{ i: c.trade, side, label: side === "buy" ? "다음 날 매수" : "다음 날 매도" }];
   return (
-    <div className="legend">
-      {c.span && <span><i className="sw span" style={{ background: SPAN_FILL }} />{c.span.label}</span>}
+    <div className="cc-info" role="dialog" aria-label="차트 설명">
+      <b>차트 설명</b>
+      <small>{dot(c.dates[0])} ~ {dot(c.dates[c.dates.length - 1])}</small>
+      {c.span && <span><i className="sw" style={{ background: HILITE, opacity: SPAN_OPACITY * 2 }} />{c.span.label}</span>}
       {c.trigger >= 0 && (
-        <span><i className="sw trig" />{c.trigger_label || "조건이 생긴 날"} ({dot(c.dates[c.trigger]).slice(5)})</span>
+        <span><i className="sw" style={{ background: HILITE, opacity: TRIG_OPACITY }} />{c.trigger_label || "조건이 생긴 날"} ({dot(c.dates[c.trigger]).slice(5)})</span>
       )}
       {(c.lines ?? []).map((x) => (
         <span key={x.label}><i className="sw line" style={{ background: lineColor(x.label) }} />{x.label}</span>

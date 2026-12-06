@@ -30,8 +30,7 @@ MAX_TENDENCIES = 3
 # 경향 화면 큰 제목 (Figma '경향': "급락하는 중에 매수 / 경향이 보여요")
 # 경향 차트: 모든 경향을 '가장 최근 사례'의 봉(캔들) 차트 한 가지 형식으로 보여 주고,
 #   조건의 근거(전날 봉, 직전 60일 최고가, 이동평균선, 평균단가, 버틴 기간)를 차트 위에 겹쳐 그린다 → case_chart
-CASE_BEFORE, CASE_AFTER = 30, 10     # 사례 앞 30거래일 ~ 뒤 10거래일 (신고가는 직전 60거래일이 보이게 더 길게)
-CASE_MAX = 120                       # 버틴 기간이 긴 '안 파는' 습관도 최대 120거래일까지만
+CASE_BEFORE, CASE_AFTER = 250, 60    # 사례 앞 약 1년(250거래일) ~ 뒤 약 3개월(60거래일). 화면은 매매일을 오른쪽 끝에 두고 옆으로 스크롤
 
 TITLES = {
     "B1": "급등한 다음 날 매수", "B2": "급락하는 중에 매수", "B3": "물리면 물타기",
@@ -217,10 +216,10 @@ def case_chart(hid: str, px: pd.DataFrame, frame: pd.DataFrame, ev: dict) -> dic
     if hold:
         i0, i = idx.get_loc(pd.Timestamp(ev["date"])), idx.get_loc(pd.Timestamp(ev["end"]))
         b = min(len(idx) - 1, i + CASE_AFTER)
-        a = max(0, i0 - 20, b - CASE_MAX + 1)
+        a = max(0, min(i0 - 20, i - CASE_BEFORE))
     else:
         i = idx.get_loc(pd.Timestamp(ev["date"]))
-        before = th.breakout_lookback + 5 if hid == "B5" else CASE_BEFORE
+        before = max(CASE_BEFORE, th.breakout_lookback + 5)
         a, b = max(0, i - before), min(len(idx) - 1, i + CASE_AFTER)
     w = px.iloc[a: b + 1]
     rel = lambda k: int(k - a)
