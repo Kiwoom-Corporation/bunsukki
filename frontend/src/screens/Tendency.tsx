@@ -66,15 +66,12 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
   const s = t.stocks[si];
   // 차트 위 등락률: 사례 차트면 그 구간, 아니면(예전 결과) 최근 1년
   const change = s?.candle ? s.candle.c[s.candle.c.length - 1] / s.candle.c[0] - 1 : s?.change ?? null;
-  // 제목 밑엔 '우연이라면 …' 통계 문장, 차트 분석 첫 줄엔 조건 설명(desc)
-  const hasRate = t.base != null && t.obs != null && t.insights.length > 0;
-  const lead = hasRate ? t.insights[0].replace(/\.$/, "") : t.desc;
   return (
     <div className="page">
       <div className="t-head">
         <h1>{t.title}</h1>
         <h2>{t.level === "습관" ? "습관이 있어요" : "경향이 보여요"}</h2>
-        <p className="t-cond">{lead}</p>
+        <p className="t-cond">{t.desc}</p>
       </div>
 
       {s && (
