@@ -118,7 +118,7 @@ img { display: block; }
 .swipe-hint { text-align: right; font-size: 11px; color: #6b7684; margin: 2px 22px 0; }
 .page-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .page-strip::-webkit-scrollbar { display: none; }
-.page { flex: 0 0 100%; scroll-snap-align: start; padding: 0 18px; }
+.page { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; padding: 0 18px; }
 .t-head { padding: 6px 2px 16px; }
 .t-head h1 { font-size: 24px; font-weight: 700; margin: 0; letter-spacing: -.4px; }
 .t-head h2 { font-size: 20px; font-weight: 500; margin: 2px 0 10px; }
@@ -247,11 +247,12 @@ img { display: block; }
 .character .rt-row .who small { font-size: 13px; }
 
 /* 경향 차트 범례 · 캔들 */
-.candle-chart { width: 100%; display: flex; position: relative; cursor: pointer; user-select: none; }
-.cc-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+/* 차트 상자는 카드 너비에 고정: 안쪽 스크롤 영역과 가격 축을 절대 위치로 두어, 긴 차트가 카드를 넓히지 못하게 */
+.candle-chart { width: 100%; position: relative; overflow: hidden; cursor: pointer; user-select: none; }
+.cc-scroll { position: absolute; top: 0; bottom: 0; left: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .cc-scroll::-webkit-scrollbar { display: none; }
 .cc-scroll svg { display: block; }
-.cc-yaxis { flex: none; border-left: 1px solid #f2f4f6; }
+.cc-yaxis { position: absolute; top: 0; right: 0; background: #fff; border-left: 1px solid #f2f4f6; }
 .cc-hlabel { font-size: 10.5px; font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
 .cc-hint { margin: 8px 0 0; font-size: 12px; color: #8b95a1; }
 .cc-info { position: absolute; top: 6px; left: 6px; right: 60px; z-index: 2; background: #fff; border-radius: 14px;

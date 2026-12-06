@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { CaseChart } from "../types";
 
 // 이동평균선 색 (설명 카드와 같이 쓴다): 5일 주황, 20일 보라, 그 밖(60일 등) 초록
@@ -38,6 +38,7 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
   overlay?: ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const clipId = "cc" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const scroller = useRef<HTMLDivElement>(null);
   const [view, setView] = useState(280);
   useEffect(() => {
@@ -57,8 +58,15 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
   const bw = Math.max(1.5, Math.min(9, step * 0.62));
   const X = (i: number) => step * (i + 0.5);
 
-  const vals = [...data.l, ...data.h, ...hlines.map((x) => x.value),
-                ...lines.flatMap((x) => x.values.filter((v): v is number => v != null))];
+  // 가격 축은 지금 화면에 보이는 봉 기준 (스크롤하면 따라 바뀜)
+  const startLeft = Math.max(0, X(data.trade) + step * 2 - view);
+  const [left, setLeft] = useState<number | null>(null);
+  const curLeft = left ?? startLeft;
+  const i0 = Math.max(0, Math.floor(curLeft / step) - 1);
+  const i1 = Math.min(n - 1, Math.ceil((curLeft + view) / step));
+  const seen = <T,>(xs: T[]) => xs.slice(i0, i1 + 1);
+  const vals = [...seen(data.l), ...seen(data.h), ...hlines.filter((x) => x.from <= i1).map((x) => x.value),
+                ...lines.flatMap((x) => seen(x.values).filter((v): v is number => v != null))];
   const lo0 = Math.min(...vals), hi0 = Math.max(...vals);
   const pad = (hi0 - lo0 || hi0 || 1) * 0.04;
   const lo = lo0 - pad, hi = hi0 + pad, rng = hi - lo;
@@ -72,9 +80,15 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
   // 매매일이 오른쪽 끝(화살표가 잘리지 않게 봉 2개 여유)에 오도록
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollLeft = Math.max(0, X(data.trade) + step * 2 - view);
+    if (el) el.scrollLeft = startLeft;
+    setLeft(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, view]);
+  const frame = useRef(0);
+  const onScroll = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => scroller.current && setLeft(scroller.current.scrollLeft));
+  };
 
   // 마우스로 끌어서 스크롤 (터치는 브라우저 기본 스크롤). 조금이라도 끌었으면 탭으로 치지 않는다.
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
@@ -106,14 +120,19 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
     if (!months.length || X(i) - X(months[months.length - 1].i) > 34) months.push({ i, label });
   });
 
-  // 가로 기준선의 가격 글씨는 매매일 바로 왼쪽(처음 보이는 화면 안)에
-  const labelX = Math.max(60, X(data.trade) - step * 1.5);
+  // 가로 기준선의 가격 글씨: 매매일이 화면에 있으면 그 바로 왼쪽, 아니면 보이는 화면의 오른쪽 끝
+  const edge = curLeft + view - 6;
+  const tx = X(data.trade);
+  const labelX = Math.max(60, tx > curLeft && tx < edge ? tx - step * 1.5 : edge);
 
   return (
-    <div ref={box} className="candle-chart" onClick={onClick}>
-      <div ref={scroller} className="cc-scroll" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
+    <div ref={box} className="candle-chart" style={{ height }} onClick={onClick}>
+      <div ref={scroller} className="cc-scroll" style={{ right: AXIS_W }} onScroll={onScroll} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
            onPointerLeave={onUp}>
         <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`}>
+          <defs>
+            <clipPath id={clipId}><rect x={0} y={top} width={W} height={bandH} /></clipPath>
+          </defs>
           {yt.map((v) => (
             <line key={v} x1={0} x2={W} y1={Y(v)} y2={Y(v)} stroke="#f2f4f6" strokeWidth="1" />
           ))}
@@ -124,6 +143,7 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
           {data.trigger >= 0 && (
             <rect x={X(data.trigger) - step / 2} y={top} width={step} height={bandH} fill={HILITE} opacity={TRIG_OPACITY} rx="2" />
           )}
+          <g clipPath={`url(#${clipId})`}>
           {data.c.map((c, i) => {
             const o = data.o[i];
             const col = c >= o ? "#f04452" : "#3182f6";
@@ -139,10 +159,11 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
           {lines.map((x) => (
             <path key={x.label} d={path(x.values)} fill="none" stroke={lineColor(x.label)} strokeWidth="1.6" strokeLinejoin="round" />
           ))}
+          </g>
           {hlines.map((x) => (
             <g key={x.label}>
               <line x1={X(x.from) - step / 2} x2={W} y1={Y(x.value)} y2={Y(x.value)}
-                    stroke={hlineColor(x.muted)} strokeWidth="1.2" strokeDasharray="4 3" opacity=".75" />
+                    stroke={hlineColor(x.muted)} strokeWidth="1.2" strokeDasharray="4 3" opacity=".75" clipPath={`url(#${clipId})`} />
               <text x={labelX} y={Y(x.value) - 5} textAnchor="end" className="cc-hlabel"
                     style={{ fill: hlineColor(x.muted) }}>
                 {x.label}
