@@ -215,6 +215,23 @@ img { display: block; }
 .top3 .px { font-size: 15px; font-weight: 700; }
 .chart.mini { margin-top: 10px; background: #f4f6fa; }
 
+/* ── 자세히 보기 (HeroDetail) ── */
+.detail .tile .nm { display: inline-flex; align-items: center; gap: 4px; }
+.fav { border: 0; background: none; padding: 2px; display: inline-flex; cursor: pointer; }
+.fav svg { width: 20px; height: 20px; fill: none; stroke: #191f28; stroke-width: 1.6; stroke-linejoin: round; }
+.fav.on svg { fill: #ffc21a; stroke: #ffc21a; }
+.shape-box { margin-top: 30px; border: 1.5px solid #3182f6; border-radius: 16px; background: #fff; padding: 14px 14px 10px; }
+.shape-box svg { display: block; }
+.shape-box p { margin: 2px 0 0; text-align: center; font-size: 12px; color: #8b95a1; }
+.bullets { margin: 14px 0 0; padding-left: 18px; font-size: 12px; color: #8b95a1; line-height: 1.6; }
+.sim3 .it { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-bottom: 1px solid #eceef1; }
+.sim3 .it:last-child { border-bottom: 0; padding-bottom: 2px; }
+.sim3 .rk { font-size: 17px; font-weight: 700; width: 11px; }
+.sim3 .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sim3 .who b { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sim3 .who small { font-size: 13px; color: #6b7684; margin-top: 2px; }
+.sim3 .spark { width: 92px; flex: none; }
+
 /* ── 순위/홈 ── */
 .ranking { background: var(--bg-gray); padding: 0 0 40px; }
 .rk-head { display: flex; justify-content: space-between; align-items: center; padding: 60px 18px 0; }

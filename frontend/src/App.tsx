@@ -4,13 +4,14 @@ import Analyzing, { Done } from "./screens/Analyzing";
 import Character from "./screens/Character";
 import Connect, { type Source } from "./screens/Connect";
 import Hero from "./screens/Hero";
+import HeroDetail from "./screens/HeroDetail";
 import Landing from "./screens/Landing";
 import MatchStocks from "./screens/MatchStocks";
 import Ranking from "./screens/Ranking";
 import Tendency from "./screens/Tendency";
 import type { Account, CharactersResponse, HeroView } from "./types";
 
-// 화면 흐름 (Figma 최종): 랜딩 → 연결 → 분석 중 → 완료 → 경향 → 영웅 확인 → 이 유형과 맞는 종목 / 순위·홈
+// 화면 흐름 (Figma 최종): 랜딩 → 연결 → 분석 중 → 완료 → 경향 → 영웅 확인 → 자세히 보기(HeroDetail) / 순위·홈
 type Screen =
   | "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "match" | "ranking"
   | "character" | "charMatch"; // 순위에서 다른 캐릭터를 눌렀을 때
@@ -138,7 +139,7 @@ export default function App() {
         <Hero data={cur.result} onExit={() => setScreen("ranking")} onMore={() => setScreen("match")}
               onRanking={() => setScreen("ranking")} />
       )}
-      {screen === "match" && curView && <MatchStocks view={curView} onBack={() => setScreen("hero")} />}
+      {screen === "match" && curView && <HeroDetail view={curView} onBack={() => setScreen("hero")} />}
       {screen === "character" && charInfo && charView && (
         <Character info={charInfo} portfolio={charView.portfolio} ranking={charView.ranking}
                    onBack={() => setScreen("ranking")} onMore={() => setScreen("charMatch")} />

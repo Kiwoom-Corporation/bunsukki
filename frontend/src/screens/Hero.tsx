@@ -60,7 +60,7 @@ export default function Hero({ data, onExit, onMore, onRanking }: {
               </div>
             ))}
           </div>
-          <button className="btn" onClick={onMore}>더 보기</button>
+          <button className="btn" onClick={onMore}>자세히 보기</button>
         </div>
 
         <div className="box">
