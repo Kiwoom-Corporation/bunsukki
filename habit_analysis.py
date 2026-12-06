@@ -18,7 +18,11 @@ habit_analysis.py — 매매 습관 분석기 (한 파일 버전)
        한 포지션 안의 여러 매도는 서로 독립이 아니라서, 전부 세면 습관이 과대 판정된다.
      - 물타기는 '추가매수' 자체를 보는 습관이라 추가매수를 센다.
   3) 기준선(우연이라면 조건에 걸렸을 확률)도 판정과 같은 구간에서 구한다.
-     - 매수: 그 종목의 매수일 이전 250거래일 중 조건에 걸린 날의 비율 (매수마다 따로)
+     - 매수: 그 종목의 분석 기간 안 거래일 중 조건에 걸린 날의 비율 (종목별로 모아서)
+       ※ 2026-12-06 이전에는 '매수일 이전 250거래일'이었다. 시장 국면이 바뀌면 과거 1년의 기준선이
+         지금과 달라져서, 여러 종목을 매매하는 랜덤 계좌도 습관으로 잡혔다 (2026년 하반기처럼 시장 전체가
+         역배열로 바뀐 구간: 10종목 랜덤 계좌의 습관 오탐 45% → 기준선을 바꾼 뒤 0%, 매수 봇 재현율은 그대로).
+         예전 방식으로 돌리려면 StatConfig.buy_baseline 을 "lookback" 으로 바꾼다.
      - 물타기: 그 종목의 보유일 전체 중 조건(평단 -5% 이하)에 걸린 날의 비율 (종목별로 모아서)
        ※ '추가매수일까지'로 자르면 기준선이 낮게 치우친다. 오래 보유할수록 평단에서 멀어져
          손실일이 늘어나는데, 산 직후의 손익 0% 근처 날들이 평균에 섞이기 때문이다.
@@ -76,7 +80,7 @@ class HabitThresholds:
     early_profit_low: float = 0.0        # 조급한 익절: 수익 0% ~ +10% 구간
     early_profit_high: float = 0.10
     deep_loss: float = -0.10             # 손절 지연: -10% 이하
-    buy_baseline_window: int = 250       # 매수 기준선: 매수일 이전 250거래일
+    buy_baseline_window: int = 250       # (buy_baseline="lookback" 일 때만) 매수일 이전 250거래일
     buy_baseline_min: int = 60           #   └ 최소 60거래일은 있어야 계산
 
 
@@ -86,6 +90,8 @@ class StatConfig:
     min_events: int = 10                 # 이벤트가 이보다 적으면 '보류'
     min_lift: float = 1.5
     min_odds_ratio: float = 2.0          # 기준선이 높은 습관용 보조 기준 (lift 또는 오즈비 중 하나만 넘으면 됨)
+    buy_baseline: str = "pooled"         # 매수 습관 기준선. "pooled": 분석 기간 안의 그 종목 거래일 중 조건일 비율
+                                         #   "lookback": 매수일 이전 250거래일 (예전 방식, 시장 국면이 바뀌면 오탐)
 
 
 @dataclass(frozen=True)
@@ -313,7 +319,7 @@ class Habit:
     tail: str                                          # "greater" | "less"
     desc: str
     event: str                                         # 이벤트 컬럼: first_buy / add_buy / first_sell
-    baseline: str                                      # "lookback" | "episode" | "pooled"
+    baseline: str                                      # "pooled" | "lookback" | "episode"
     candidate: Callable[[pd.DataFrame], pd.Series]     # 기준선을 구하는 날
     condition: Callable[[pd.DataFrame], pd.Series]
 
@@ -343,18 +349,19 @@ def _sell_window_not_deep(d):
 
 def _make_habits() -> list[Habit]:
     th = SETTINGS.th
+    bb = SETTINGS.stat.buy_baseline                    # 매수 습관(첫 매수) 기준선 방식
     return [
         Habit("B1", "추격매수", "buy", "greater", f"전일 +{th.chase_daily_jump:.0%} 이상 급등한 다음 날 매수",
-              "first_buy", "lookback", _valid, lambda d: d["prev_ret1"] >= th.chase_daily_jump),
+              "first_buy", bb, _valid, lambda d: d["prev_ret1"] >= th.chase_daily_jump),
         Habit("B2", "떨어지는 칼날 잡기", "buy", "greater", f"직전 5일 {th.knife_5d_drop:.0%} 이하 급락 중 매수",
-              "first_buy", "lookback", _valid, lambda d: d["prev_ret5"] <= th.knife_5d_drop),
+              "first_buy", bb, _valid, lambda d: d["prev_ret5"] <= th.knife_5d_drop),
         Habit("B3", "물타기", "buy", "greater", f"보유 종목이 평단 대비 {th.avg_down_loss:.0%} 이하일 때 추가 매수",
               "add_buy", "pooled", _holding, lambda d: d["unrealized"] <= th.avg_down_loss),
         Habit("B4", "골든크로스 매수", "buy", "greater",
               f"5일선이 20일선을 상향 돌파한 지 {th.golden_cross_window}일 이내에 매수",
-              "first_buy", "lookback", _valid, lambda d: d["prev_golden_recent"]),
+              "first_buy", bb, _valid, lambda d: d["prev_golden_recent"]),
         Habit("B5", "신고가 돌파 매수", "buy", "greater", f"전일 종가가 직전 {th.breakout_lookback}거래일(약 3개월) 최고가를 넘었을 때 매수",
-              "first_buy", "lookback", _valid, lambda d: d["prev_breakout"]),
+              "first_buy", bb, _valid, lambda d: d["prev_breakout"]),
         Habit("S1", "조급한 익절", "sell", "greater",
               f"깊은 손실이 아닐 때, 수익 {th.early_profit_low:.0%}~+{th.early_profit_high:.0%} 구간에서 유독 자주 첫 매도",
               "first_sell", "pooled", _sell_window_not_deep,
@@ -365,13 +372,13 @@ def _make_habits() -> list[Habit]:
               "first_sell", "pooled", _sell_window_loss, lambda d: d["prev_dead_state"]),
         # ── 이평선 배열 · 장대봉 · 데드크로스 직후 매도 (2026-12-03 추가)
         Habit("B6", "정배열 매수", "buy", "greater", f"5일 > 20일 > {th.long_ma}일선 정배열일 때 매수",
-              "first_buy", "lookback", _valid, lambda d: d["prev_aligned_up"]),
+              "first_buy", bb, _valid, lambda d: d["prev_aligned_up"]),
         Habit("B7", "역배열 매수", "buy", "greater", f"5일 < 20일 < {th.long_ma}일선 역배열일 때 매수",
-              "first_buy", "lookback", _valid, lambda d: d["prev_aligned_down"]),
+              "first_buy", bb, _valid, lambda d: d["prev_aligned_down"]),
         Habit("B8", "장대양봉 직후 매수", "buy", "greater", f"전일 몸통(시가→종가) +{th.long_body:.0%} 이상 장대양봉 다음 날 매수",
-              "first_buy", "lookback", _valid, lambda d: d["prev_body"] >= th.long_body),
+              "first_buy", bb, _valid, lambda d: d["prev_body"] >= th.long_body),
         Habit("B9", "장대음봉 직후 매수", "buy", "greater", f"전일 몸통(시가→종가) -{th.long_body:.0%} 이하 장대음봉 다음 날 매수",
-              "first_buy", "lookback", _valid, lambda d: d["prev_body"] <= -th.long_body),
+              "first_buy", bb, _valid, lambda d: d["prev_body"] <= -th.long_body),
         Habit("S4", "장대양봉 직후 매도", "sell", "greater", f"보유 중 전일 장대양봉(몸통 +{th.long_body:.0%} 이상)이면 유독 자주 첫 매도",
               "first_sell", "pooled", _sell_window, lambda d: d["prev_body"] >= th.long_body),
         Habit("S5", "장대음봉 직후 매도", "sell", "greater", f"보유 중 전일 장대음봉(몸통 -{th.long_body:.0%} 이하)이면 유독 자주 첫 매도",
@@ -422,7 +429,7 @@ def event_baselines(h: Habit, df: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
         return pd.Series(dtype=float), pd.Series(dtype=bool)
     th = SETTINGS.th
     if h.baseline == "lookback":
-        # 매수일 이전 250거래일(당일 포함) 중 조건에 걸린 날의 비율
+        # (예전 매수 기준선) 매수일 이전 250거래일(당일 포함) 중 조건에 걸린 날의 비율
         c = cond.astype(float).where(cand)
         base = c.rolling(th.buy_baseline_window, min_periods=th.buy_baseline_min).mean()
     elif h.baseline == "episode":
@@ -430,7 +437,8 @@ def event_baselines(h: Habit, df: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
         c = cond.astype(float).where(cand)
         base = c.groupby(df["ep"]).transform(lambda s: s.expanding().mean())
     else:
-        # 매수~첫 매도 사이 보유일들을 종목 단위로 모은 비율 (분석 기간 안)
+        # 분석 기간 안의 후보일들을 종목 단위로 모은 비율
+        #   매수 습관: 그 종목의 거래일 전체 / 물타기: 보유일 전체 / 매도 습관: 매수~첫 매도 사이 보유일
         pool = cand & df["in_period"]
         base = pd.Series(cond[pool].mean() if pool.any() else np.nan, index=df.index)
     p = base[ev].dropna()

@@ -55,7 +55,7 @@ if len(unknown):
 raw = raw.dropna(subset=["code"]).reset_index(drop=True)
 names = dict(zip(raw["code"], raw["name"]))
 
-print("② 시세 확인 (매수 전 250거래일 기준선 때문에 첫 거래 약 1년 전부터 필요)")
+print("② 시세 확인 (지표 계산과 예전 방식 기준선 비교를 위해 첫 거래 약 1년 전부터 받음)")
 first = raw.groupby("code")["datetime"].min()
 last = raw.groupby("code")["datetime"].max().dt.normalize()
 need_start = {c: (d - pd.Timedelta(days=400)).normalize() for c, d in first.items()}

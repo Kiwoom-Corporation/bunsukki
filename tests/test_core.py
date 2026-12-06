@@ -134,9 +134,37 @@ def test_dust_positions_close():
     assert out.loc[5, "qty"] == 10.0 and not logs
 
 
+def test_buy_baseline_is_in_period_share():
+    """매수 습관의 기준선 = 분석 기간 안에서 그 종목이 조건에 걸린 날의 비율 (매수일 이전 250일이 아님)"""
+    from habit_analysis import HABIT_BY_ID, SETTINGS, analyze, build_frames, event_baselines
+    assert SETTINGS.stat.buy_baseline == "pooled"
+    assert all(h.baseline == "pooled" for h in HABIT_BY_ID.values() if h.event == "first_buy")
+    days = pd.bdate_range("2025-01-01", periods=400)
+    rng = np.random.default_rng(0)
+    close = 10000 * np.exp(np.cumsum(rng.normal(0, 0.03, len(days))))
+    px = pd.DataFrame({"open": close * 0.99, "high": close * 1.02, "low": close * 0.97, "close": close,
+                       "volume": 1000}, index=days)
+    px.index.name = "date"
+    rows = []
+    for i in range(100, 380, 20):                       # 20거래일마다 사서 5거래일 뒤 판다
+        rows += [["900100", "t", days[i], "매수", 10, float(px["open"].iloc[i])],
+                 ["900100", "t", days[i + 5], "매도", 10, float(px["open"].iloc[i + 5])]]
+    tr = _trades(rows)
+    tr["amount"] = tr["qty"] * tr["price"]
+    start, end = days[100], days[385]
+    df = build_frames(tr, {"900100": px}, start, end)["900100"]
+    h = HABIT_BY_ID["B1"]
+    p, hit = event_baselines(h, df)
+    inp = df[df["valid"] & df["in_period"]]
+    expected = (inp["prev_ret1"] >= SETTINGS.th.chase_daily_jump).mean()
+    assert len(p) == 14 and np.allclose(p, expected) and 0 < expected < 1
+    res = analyze(tr, {"900100": px}, start, end)
+    assert abs(res.loc["B1", "base_rate"] - expected) < 1e-12
+
+
 if __name__ == "__main__":
     for f in [test_fifo_split_sell, test_timeline_episodes_first_buy_first_sell,
               test_poisson_binomial_equals_binomial, test_ledger_settlement_and_split,
               test_reverse_split_fractional_qty, test_raw_price_exact_adjustment,
-              test_dust_positions_close]:
+              test_dust_positions_close, test_buy_baseline_is_in_period_share]:
         f(); print("✓", f.__name__)
