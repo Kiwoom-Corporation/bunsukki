@@ -6,6 +6,7 @@ import { pct, upDown } from "../format";
 import type { CharacterInfo, PortfolioStock, RankingRow } from "../types";
 
 // 전체 영웅 순위에서 다른 캐릭터를 눌렀을 때: 그 캐릭터 카드 (영웅 확인 화면과 같은 모양, 계좌 정보 없음)
+//   '본능' 설명은 카드 뒷면에만 (영웅 확인 화면과 같이)
 export default function Character({ info, portfolio, ranking, onBack, onMore }: {
   info: CharacterInfo;
   portfolio: PortfolioStock[];
@@ -13,7 +14,6 @@ export default function Character({ info, portfolio, ranking, onBack, onMore }: 
   onBack: () => void;
   onMore: () => void;
 }) {
-  const h = hero(info.character);
   const r = ranking.find((x) => x.key === info.key);
 
   return (
@@ -22,14 +22,6 @@ export default function Character({ info, portfolio, ranking, onBack, onMore }: 
       <FlipCard t={info} back={(ink) => <ShapeEvidence info={info} ink={ink} />} />
 
       <div className="body" style={{ marginTop: 28 }}>
-        <div className="instinct">
-          <b>{info.character} 본능은 · {h.instinct || info.name}</b>
-          <ul>
-            <li>{info.desc}</li>
-            <li>매수 직전 20거래일이 '{info.name}' 모양인 매매가 많으면 이 영웅이 나와요</li>
-          </ul>
-        </div>
-
         {r && (
           <div className="box">
             <h3>지난 20거래일 수익률</h3>
