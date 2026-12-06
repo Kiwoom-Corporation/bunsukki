@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
+import { buildNotices, type Notice } from "./notices";
+import { loadFavs, loadRead, markAdded, saveFavs, saveRead } from "./prefs";
+import Alarm from "./screens/Alarm";
 import Analyzing, { Done } from "./screens/Analyzing";
 import Character from "./screens/Character";
 import Connect, { type Source } from "./screens/Connect";
@@ -7,14 +10,17 @@ import Hero from "./screens/Hero";
 import HeroDetail from "./screens/HeroDetail";
 import Landing from "./screens/Landing";
 import MatchStocks from "./screens/MatchStocks";
+import MyPage from "./screens/MyPage";
 import Ranking from "./screens/Ranking";
 import Tendency from "./screens/Tendency";
 import type { Account, CharactersResponse, HeroView } from "./types";
 
 // 화면 흐름 (Figma 최종): 랜딩 → 연결 → 분석 중 → 완료 → 경향 → 영웅 확인 → 자세히 보기(HeroDetail) / 순위·홈
+//   홈(ranking) ↔ 마이페이지(mypage) 탭, 두 화면 오른쪽 위 종 → 알림(alarm)
 type Screen =
   | "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "match" | "ranking"
-  | "character" | "charMatch"; // 순위에서 다른 캐릭터를 눌렀을 때
+  | "mypage" | "alarm"
+  | "character" | "charMatch"; // 순위·마이페이지·알림에서 다른 캐릭터를 눌렀을 때
 
 const KEY = "hero-style:accounts";
 const loadIds = (): string[] => {
@@ -41,6 +47,10 @@ export default function App() {
   const [chars, setChars] = useState<CharactersResponse | null>(null);
   const [charKey, setCharKey] = useState("");
   const abort = useRef<AbortController | null>(null);
+  const [back, setBack] = useState<Screen>("ranking");      // 캐릭터 카드에서 돌아갈 화면
+  const [alarmBack, setAlarmBack] = useState<Screen>("ranking"); // 알림에서 돌아갈 화면 (홈 · 마이페이지)
+  const [favPick, setFavPick] = useState<string[] | null>(loadFavs);   // null = 아직 고른 적 없음 → 내 영웅들
+  const [read, setRead] = useState<Set<string>>(() => new Set(loadRead()));
 
   // 전에 연결한 계좌가 있으면 결과를 다시 불러와 순위/홈부터
   useEffect(() => {
@@ -81,6 +91,7 @@ export default function App() {
     abort.current = ctl;
     try {
       const res = src.kind === "sample" ? await api.analysis(src.id, ctl.signal) : await api.upload(src.file, ctl.signal);
+      markAdded(res.id);
       addAccount(res);
       setFinished(true);
       setTimeout(() => setScreen("done"), 600);
@@ -94,6 +105,7 @@ export default function App() {
 
   // 전체 영웅 순위에서 캐릭터를 눌렀을 때: 내 영웅이면 그 계좌 화면, 아니면 캐릭터 카드
   const pickCharacter = async (key: string) => {
+    setBack(screen === "character" || screen === "charMatch" ? back : screen);
     const own = accounts.find((a) => a.result.hero.type.key === key);
     if (own) {
       setCurrent(own.id);
@@ -124,6 +136,40 @@ export default function App() {
   const ranking = latest?.result.ranking ?? [];
   const rankingAsof = latest?.result.asof ?? "";
 
+  // 즐겨찾기 (형 key). 고른 적 없으면 내 영웅들이 기본
+  const favs = favPick ?? [...new Set(accounts.map((a) => a.result.hero.type.key))];
+  const toggleFav = (key: string) => {
+    const next = favs.includes(key) ? favs.filter((k) => k !== key) : [...favs, key];
+    setFavPick(next);
+    saveFavs(next);
+  };
+
+  // 알림
+  const notices = useMemo(() => buildNotices(accounts, ranking, rankingAsof, favs),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [accounts, ranking, rankingAsof, favs.join()]);
+  const unread = notices.filter((n) => !read.has(n.id)).length;
+  const markRead = (ids: string[]) => {
+    const next = new Set([...read, ...ids]);
+    setRead(next);
+    saveRead([...next]);
+  };
+  const openNotice = (n: Notice) => {
+    if (n.go.kind === "hero") {
+      setCurrent(n.go.id);
+      setScreen("hero");
+    } else if (n.go.kind === "char") {
+      pickCharacter(n.go.key);
+    } else {
+      setScreen("ranking");
+    }
+  };
+  const tab = (t: "home" | "my") => setScreen(t === "home" ? "ranking" : "mypage");
+  const openAlarm = () => {
+    setAlarmBack(screen === "mypage" ? "mypage" : "ranking");
+    setScreen("alarm");
+  };
+
   return (
     <main className="phone">
       {screen === "landing" && <Landing onStart={() => setScreen("connect")} />}
@@ -139,17 +185,31 @@ export default function App() {
         <Hero data={cur.result} onExit={() => setScreen("ranking")} onMore={() => setScreen("match")}
               onRanking={() => setScreen("ranking")} />
       )}
-      {screen === "match" && curView && <HeroDetail view={curView} onBack={() => setScreen("hero")} />}
+      {screen === "match" && curView && (
+        <HeroDetail view={curView} onBack={() => setScreen("hero")}
+                    fav={favs.includes(curView.key)} onFav={() => toggleFav(curView.key)} />
+      )}
       {screen === "character" && charInfo && charView && (
         <Character info={charInfo} portfolio={charView.portfolio} ranking={charView.ranking}
-                   onBack={() => setScreen("ranking")} onMore={() => setScreen("charMatch")} />
+                   onBack={() => setScreen(back)} onMore={() => setScreen("charMatch")} />
       )}
       {screen === "charMatch" && charView && <MatchStocks view={charView} onBack={() => setScreen("character")} />}
       {screen === "ranking" && (
         <Ranking accounts={accounts} ranking={ranking} asof={rankingAsof}
                  onOpen={(id) => { setCurrent(id); setScreen("hero"); }}
                  onPick={pickCharacter}
-                 onAdd={() => setScreen("connect")} />
+                 onAdd={() => setScreen("connect")}
+                 favs={favs} unread={unread} onFav={toggleFav} onAlarm={openAlarm} onTab={tab} />
+      )}
+      {screen === "mypage" && (
+        <MyPage accounts={accounts} heroes={ranking} favs={favs} unread={unread}
+                onOpen={(id) => { setCurrent(id); setScreen("hero"); }}
+                onPick={pickCharacter} onFav={toggleFav} onAlarm={openAlarm} onTab={tab} />
+      )}
+      {screen === "alarm" && (
+        <Alarm notices={notices} read={read} onRead={(id) => markRead([id])}
+               onReadAll={() => markRead(notices.map((n) => n.id))}
+               onOpen={openNotice} onBack={() => setScreen(alarmBack)} />
       )}
     </main>
   );

@@ -78,3 +78,37 @@ export function Quote({ text }: { text: string }) {
     </div>
   );
 }
+
+// 홈 · 마이페이지 위쪽: 탭 두 개 + 오른쪽 알림(종) 버튼. 안 읽은 알림이 있으면 빨간 점.
+export function HomeHeader({ tab, onTab, onAlarm, unread = 0 }: {
+  tab: "home" | "my";
+  onTab: (t: "home" | "my") => void;
+  onAlarm: () => void;
+  unread?: number;
+}) {
+  return (
+    <div className="rk-head">
+      <nav className="rk-tabs">
+        <button className={tab === "home" ? "on" : ""} onClick={() => onTab("home")} aria-current={tab === "home"}>홈</button>
+        <button className={tab === "my" ? "on" : ""} onClick={() => onTab("my")} aria-current={tab === "my"}>마이페이지</button>
+      </nav>
+      <button className="round-btn bell" onClick={onAlarm} aria-label={unread ? `알림 ${unread}개 안 읽음` : "알림"}>
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="#191f28" strokeWidth="1.8"
+             strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+          <path d="M10 20.5a2 2 0 0 0 4 0" />
+        </svg>
+        {unread > 0 && <i className="dot" />}
+      </button>
+    </div>
+  );
+}
+
+// 즐겨찾기 별 (노란 별 = 즐겨찾기함)
+export function StarIcon({ on, size = 18 }: { on: boolean; size?: number }) {
+  return (
+    <svg className={`star ${on ? "on" : ""}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden>
+      <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
+    </svg>
+  );
+}
