@@ -26,7 +26,9 @@ export default function HeroDetail({ view, onBack }: { view: HeroView; onBack: (
   const mine = view.ranking.find((r) => r.key === t.key);
   const up = (mine?.ret ?? 0) >= 0;
   const [fav, setFav] = useState(false);
-  const [, m, d] = (mine?.start ?? "").split("-").map(Number);
+  // 영웅 수익률은 20거래일 전(start)에 고른 종목, 종목 TOP 3 는 기준일(asof)에 고른 종목이라 서로 다르다 → 날짜를 꼭 붙인다
+  const md = (s?: string) => (s ? s.slice(5).replace("-", ".") : "");
+  const asof = md(mine?.end) || view.portfolio[0]?.dates.slice(-1)[0] || "";
 
   return (
     <section className="screen match detail">
@@ -63,15 +65,16 @@ export default function HeroDetail({ view, onBack }: { view: HeroView; onBack: (
             <div className="axis-row"><span>{mine.dates[0]}</span><span>{mine.dates[mine.dates.length - 1]}</span></div>
             <ul className="bullets">
               <li>
-                {m ? `${m}월 ${d}일 ` : ""}종목 유사도 TOP 3 기준 수익률
-                <br />({mine.holdings.map((x) => x.name).join(", ")})
+                {md(mine.start)}에 {t.character} 모양이던 3종목({mine.holdings.map((x) => x.name).join(", ")})을
+                그날 같은 비중으로 샀다면
               </li>
             </ul>
           </div>
         )}
 
         <div className="card sim3">
-          <div className="hd"><b>종목 유사도 TOP 3</b><small>최근 20영업일 기준</small></div>
+          <div className="hd"><b>종목 유사도 TOP 3</b><small>{asof} 기준</small></div>
+          <p className="sub">지금 차트가 {t.character} 모양과 가장 닮은 종목</p>
           {view.portfolio.slice(0, 3).map((p) => (
             <div className="it" key={p.code}>
               <span className="rk">{p.rank}</span>

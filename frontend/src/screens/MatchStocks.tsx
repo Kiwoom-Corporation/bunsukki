@@ -37,14 +37,15 @@ export default function MatchStocks({ view, onBack }: { view: HeroView; onBack: 
               <div className="axis-row"><span>{mine.dates[0]}</span><span>{mine.dates[mine.dates.length - 1]}</span></div>
             </div>
             <p className="caption">
-              {mine.start.slice(5).replace("-", ".")}에 그때 차트로 고른 {t.character} 3종목(
-              {mine.holdings.map((x) => x.name).join(", ")})을 같은 비중으로 샀을 때
+              {mine.start.slice(5).replace("-", ".")}에 {t.character} 모양이던 3종목(
+              {mine.holdings.map((x) => x.name).join(", ")})을 그날 같은 비중으로 샀다면
             </p>
           </div>
         )}
 
         <div className="card top3">
-          <div className="hd"><b>종목 TOP 3</b><small>최근 20영업일 기준</small></div>
+          <div className="hd"><b>종목 TOP 3</b><small>{mine ? mine.end.slice(5).replace("-", ".") : view.portfolio[0]?.dates.slice(-1)[0]} 기준</small></div>
+          <p className="sub">지금 차트가 {t.character} 모양과 가장 닮은 종목</p>
           {view.portfolio.slice(0, 3).map((p) => (
             <div className="it" key={p.code}>
               <div className="row">
