@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import type { CaseChart } from "../types";
 
 // 이동평균선 색 (설명 카드와 같이 쓴다): 5일 주황, 20일 보라, 그 밖(60일 등) 초록
@@ -11,11 +11,18 @@ export const TRIG_OPACITY = 0.6;
 export const HLINE_COLOR = "#191f28";
 export const hlineColor = (muted?: boolean) => (muted ? "#adb5bd" : HLINE_COLOR);
 
-const STEP = 7;          // 봉 하나 너비(px): 차트가 화면보다 길면 옆으로 스크롤
+// 차트를 누른 자리: 진한 노란 띠(trigger) · 옅은 노란 띠(span) · 그 밖(chart)
+export type Region = "trigger" | "span" | "chart";
+
+const VISIBLE = 40;      // 한 화면에 보이는 봉 수 (나머지는 옆으로 스크롤)
+const MONTHS = 6;        // 차트 전체 기간: 매매일 전 6개월 ~ 매매일
 const AXIS_W = 54;       // 오른쪽 가격 축 너비
-const padT = 14, padB = 36, padR = 6;
+const END_PAD = 14;      // 마지막 봉 오른쪽 여백 (매수·매도 글씨가 잘리지 않게)
+const LONG_PRESS = 380;  // 꾹 누르기 (ms)
+const padT = 14, padB = 36;
 
 const won = (v: number) => Math.round(v).toLocaleString("ko-KR");
+const WEEK = "일월화수목금토";
 
 // 가격 축 눈금: 1·2·2.5·5 × 10^k 단위로 4~5개
 function ticks(lo: number, hi: number, want = 4): number[] {
@@ -27,17 +34,42 @@ function ticks(lo: number, hi: number, want = 4): number[] {
   return out;
 }
 
+// 사례 차트를 '매매일 전 6개월 ~ 매매일'로 자른다 (예전 결과는 앞 1년·뒤 3개월이 들어 있음).
+//   버틴 기간(span)이 6개월보다 길면 그 시작이 보이도록 앞을 조금 더 남긴다.
+export function trimCase(c: CaseChart, months = MONTHS): CaseChart {
+  const end = Math.min(c.trade, c.c.length - 1);
+  const [y, m, d] = c.dates[end].split("-").map(Number);
+  const cut = new Date(Date.UTC(y, m - 1 - months, d)).toISOString().slice(0, 10);
+  let a = Math.max(0, c.dates.findIndex((x) => x >= cut));
+  if (c.span && c.span.from < a) a = Math.max(0, c.span.from - 5);
+  if (a === 0 && end === c.c.length - 1) return c;
+  const sl = <T,>(xs: T[]) => xs.slice(a, end + 1);
+  const inR = (i: number) => i >= a && i <= end;
+  const r = (i: number) => i - a;
+  return {
+    ...c,
+    dates: sl(c.dates), o: sl(c.o), h: sl(c.h), l: sl(c.l), c: sl(c.c),
+    trigger: inR(c.trigger) ? r(c.trigger) : -1,
+    trade: r(end),
+    marks: c.marks?.filter((x) => inR(x.i)).map((x) => ({ ...x, i: r(x.i) })),
+    span: c.span && c.span.to >= a && c.span.from <= end
+      ? { ...c.span, from: Math.max(0, r(c.span.from)), to: Math.min(r(end), r(c.span.to)) } : null,
+    lines: c.lines?.map((x) => ({ ...x, values: sl(x.values) })),
+    hlines: c.hlines?.map((x) => ({ ...x, from: Math.max(0, r(x.from)) })),
+  };
+}
+
 // 경향의 '가장 최근 사례' 봉(캔들) 차트: 빨강 = 양봉, 파랑 = 음봉
-//   처음엔 매매일이 오른쪽 끝에 오도록 스크롤해 두고, 옆으로 밀면 이전·이후 흐름을 볼 수 있다.
-//   오른쪽에 가격 축, 가로 기준선 위에 그 가격, 누르면(드래그가 아닌 탭) onTap → 설명 카드(overlay)
-export default function CandleChart({ data, side, height = 210, onTap, overlay }: {
+//   봉 40개씩 보이고, 처음엔 매매일이 오른쪽 끝에 오도록 스크롤해 두고, 옆으로 밀면 이전 흐름을 볼 수 있다.
+//   탭 → onTap(누른 영역) → 영역별 설명 카드(overlay) / 꾹 누르기 → 그 봉의 날짜·가격
+export default function CandleChart({ data, side, height = 210, active, onTap, overlay }: {
   data: CaseChart;
   side: "buy" | "sell";
   height?: number;
-  onTap?: () => void;
+  active?: Region | null;
+  onTap?: (r: Region) => void;
   overlay?: ReactNode;
 }) {
-  const box = useRef<HTMLDivElement>(null);
   const clipId = "cc" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const scroller = useRef<HTMLDivElement>(null);
   const [view, setView] = useState(280);
@@ -53,13 +85,13 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
   const lines = data.lines ?? [];
   const hlines = data.hlines ?? [];
   const marks = data.marks ?? [{ i: data.trade, side, label: side === "buy" ? "매수" : "매도" }];
-  const step = Math.max(STEP, (view - padR) / Math.max(1, n));
-  const W = Math.max(view, Math.round(step * n + padR));
+  const step = (view - END_PAD) / Math.max(1, Math.min(VISIBLE, n));
+  const W = Math.max(view, Math.round(step * n + END_PAD));
   const bw = Math.max(1.5, Math.min(9, step * 0.62));
   const X = (i: number) => step * (i + 0.5);
 
   // 가격 축은 지금 화면에 보이는 봉 기준 (스크롤하면 따라 바뀜)
-  const startLeft = Math.max(0, X(data.trade) + step * 2 - view);
+  const startLeft = Math.max(0, Math.min(W - view, X(data.trade) + step / 2 + END_PAD - view));
   const [left, setLeft] = useState<number | null>(null);
   const curLeft = left ?? startLeft;
   const i0 = Math.max(0, Math.floor(curLeft / step) - 1);
@@ -77,7 +109,7 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
     vs.reduce((d, v, i) => (v == null ? d : d + `${d && vs[i - 1] != null ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`), "");
   const yt = ticks(lo, hi);
 
-  // 매매일이 오른쪽 끝(화살표가 잘리지 않게 봉 2개 여유)에 오도록
+  // 매매일이 오른쪽 끝에 오도록
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollLeft = startLeft;
@@ -90,25 +122,113 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
     frame.current = requestAnimationFrame(() => scroller.current && setLeft(scroller.current.scrollLeft));
   };
 
-  // 마우스로 끌어서 스크롤 (터치는 브라우저 기본 스크롤). 조금이라도 끌었으면 탭으로 치지 않는다.
+  // 화면 좌표 → 차트 안 x, 봉 인덱스
+  const geo = useRef({ step, n });
+  geo.current = { step, n };
+  const xAt = (clientX: number) => {
+    const el = scroller.current!;
+    return clientX - el.getBoundingClientRect().left + el.scrollLeft;
+  };
+  const idxAt = (clientX: number) =>
+    Math.max(0, Math.min(geo.current.n - 1, Math.floor(xAt(clientX) / geo.current.step)));
+
+  // 누른 자리의 영역: 진한 띠는 한 봉이라 좁으니 손가락 너비(±10px)만큼 넉넉히 잡는다
+  const regionAt = (x: number): Region => {
+    if (data.trigger >= 0 && Math.abs(x - X(data.trigger)) <= Math.max(step / 2, 10)) return "trigger";
+    if (data.span && x >= X(data.span.from) - step / 2 && x <= X(data.span.to) + step / 2) return "span";
+    return "chart";
+  };
+
+  // 꾹 누르기 → 그 봉의 날짜·가격 (누른 채로 옆으로 움직이면 따라감)
+  const [press, setPress] = useState<number | null>(null);
+  const lp = useRef<{ x: number; y: number; timer: number; on: boolean } | null>(null);
+  const mute = useRef(0);          // 꾹 누른 직후 따라오는 click 은 무시
+  const startPress = (x: number, y: number) => {
+    stopPress();
+    lp.current = {
+      x, y, on: false,
+      timer: window.setTimeout(() => {
+        const p = lp.current;
+        if (!p) return;
+        p.on = true;
+        setPress(idxAt(p.x));
+        navigator.vibrate?.(8);
+      }, LONG_PRESS),
+    };
+  };
+  const stopPress = () => {
+    const p = lp.current;
+    if (p) {
+      clearTimeout(p.timer);
+      if (p.on) mute.current = Date.now() + 500;
+    }
+    lp.current = null;
+    setPress(null);
+  };
+
+  // 터치: 길게 누르기 전에 움직이면 보통 스크롤, 길게 누른 뒤엔 스크롤 대신 봉을 따라감
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const ts = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return stopPress();
+      startPress(e.touches[0].clientX, e.touches[0].clientY);
+    };
+    const tm = (e: TouchEvent) => {
+      const p = lp.current;
+      if (!p) return;
+      const t = e.touches[0];
+      if (p.on) {
+        e.preventDefault();
+        p.x = t.clientX;
+        setPress(idxAt(t.clientX));
+      } else if (Math.hypot(t.clientX - p.x, t.clientY - p.y) > 8) {
+        stopPress();
+      }
+    };
+    el.addEventListener("touchstart", ts, { passive: true });
+    el.addEventListener("touchmove", tm, { passive: false });
+    el.addEventListener("touchend", stopPress);
+    el.addEventListener("touchcancel", stopPress);
+    return () => {
+      el.removeEventListener("touchstart", ts);
+      el.removeEventListener("touchmove", tm);
+      el.removeEventListener("touchend", stopPress);
+      el.removeEventListener("touchcancel", stopPress);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 마우스: 끌면 스크롤, 꾹 누르면 날짜·가격. 조금이라도 끌었으면 탭으로 치지 않는다.
   const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
   const onDown = (e: PointerEvent) => {
     if (e.pointerType !== "mouse" || !scroller.current) return;
     drag.current = { x: e.clientX, left: scroller.current.scrollLeft, moved: false };
+    startPress(e.clientX, e.clientY);
   };
   const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    if (lp.current?.on) {
+      setPress(idxAt(e.clientX));
+      return;
+    }
     const d = drag.current;
     if (!d || !scroller.current) return;
     const dx = e.clientX - d.x;
-    if (Math.abs(dx) > 4) d.moved = true;
+    if (Math.abs(dx) > 4) {
+      d.moved = true;
+      if (lp.current) stopPress();
+    }
     if (d.moved) scroller.current.scrollLeft = d.left - dx;
   };
-  const onUp = () => {
+  const onUp = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    stopPress();
     setTimeout(() => (drag.current = null), 0);
   };
-  const onClick = () => {
-    if (drag.current?.moved) return;
-    onTap?.();
+  const onClick = (e: MouseEvent) => {
+    if (drag.current?.moved || Date.now() < mute.current) return;
+    onTap?.(regionAt(xAt(e.clientX)));
   };
 
   // 날짜 눈금: 달이 바뀌는 첫 거래일 (1월은 연도까지)
@@ -125,10 +245,13 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
   const tx = X(data.trade);
   const labelX = Math.max(60, tx > curLeft && tx < edge ? tx - step * 1.5 : edge);
 
+  // 누른 영역 테두리 (카드가 어디를 말하는지 보이게)
+  const ring = { fill: "none", stroke: "#f5b800", strokeWidth: 1.5 };
+
   return (
-    <div ref={box} className="candle-chart" style={{ height }} onClick={onClick}>
-      <div ref={scroller} className="cc-scroll" style={{ right: AXIS_W }} onScroll={onScroll} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
-           onPointerLeave={onUp}>
+    <div className="candle-chart" style={{ height }} onContextMenu={(e) => e.preventDefault()}>
+      <div ref={scroller} className="cc-scroll" style={{ right: AXIS_W }} onScroll={onScroll} onClick={onClick}
+           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}>
         <svg width={W} height={height} viewBox={`0 0 ${W} ${height}`}>
           <defs>
             <clipPath id={clipId}><rect x={0} y={top} width={W} height={bandH} /></clipPath>
@@ -143,6 +266,13 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
           {data.trigger >= 0 && (
             <rect x={X(data.trigger) - step / 2} y={top} width={step} height={bandH} fill={HILITE} opacity={TRIG_OPACITY} rx="2" />
           )}
+          {active === "span" && data.span && (
+            <rect x={X(data.span.from) - step / 2} y={top} width={step * (data.span.to - data.span.from + 1)} height={bandH}
+                  rx="3" {...ring} />
+          )}
+          {active === "trigger" && data.trigger >= 0 && (
+            <rect x={X(data.trigger) - step / 2} y={top} width={step} height={bandH} rx="2" {...ring} />
+          )}
           <g clipPath={`url(#${clipId})`}>
           {data.c.map((c, i) => {
             const o = data.o[i];
@@ -150,7 +280,7 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
             const y = Y(Math.max(o, c));
             const h = Math.max(1, Math.abs(Y(o) - Y(c)));
             return (
-              <g key={i}>
+              <g key={i} opacity={press != null && press !== i ? 0.45 : 1}>
                 <line x1={X(i)} x2={X(i)} y1={Y(data.h[i])} y2={Y(data.l[i])} stroke={col} strokeWidth="1" />
                 <rect x={X(i) - bw / 2} y={y} width={bw} height={h} fill={col} />
               </g>
@@ -170,6 +300,9 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
               </text>
             </g>
           ))}
+          {press != null && (
+            <line x1={X(press)} x2={X(press)} y1={top} y2={plotB + 2} stroke="#191f28" strokeWidth="1" strokeDasharray="2 2" opacity=".55" />
+          )}
           {marks.map((m, k) => {
             const col = m.side === "buy" ? "#f04452" : "#3182f6";
             return (
@@ -194,7 +327,32 @@ export default function CandleChart({ data, side, height = 210, onTap, overlay }
           <text key={v} x={6} y={Y(v) + 3.5} className="axis">{won(v)}</text>
         ))}
       </svg>
-      {overlay}
+      {press == null ? overlay : <PriceTip data={data} i={press} px={X(press) - curLeft} view={view} />}
+    </div>
+  );
+}
+
+// 꾹 누른 봉의 날짜·가격. 봉이 화면 왼쪽 절반이면 오른쪽에, 오른쪽 절반이면 왼쪽에 띄운다.
+function PriceTip({ data, i, px, view }: { data: CaseChart; i: number; px: number; view: number }) {
+  const [y, m, d] = data.dates[i].split("-").map(Number);
+  const wd = WEEK[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const c = data.c[i];
+  const prev = i > 0 ? data.c[i - 1] : null;
+  const chg = prev ? c / prev - 1 : null;
+  const cls = chg == null || chg === 0 ? "" : chg > 0 ? "up" : "down";
+  const pos = px < view / 2 ? { left: px + 12 } : { right: view + AXIS_W - px + 12 };
+  return (
+    <div className="cc-tip" style={pos} aria-live="polite">
+      <small>{`${y}.${String(m).padStart(2, "0")}.${String(d).padStart(2, "0")} (${wd})`}</small>
+      <b>
+        {won(c)}원
+        {chg != null && <em className={cls}>{chg > 0 ? "+" : ""}{(chg * 100).toFixed(2)}%</em>}
+      </b>
+      <dl>
+        <dt>시가</dt><dd>{won(data.o[i])}</dd>
+        <dt>고가</dt><dd className="up">{won(data.h[i])}</dd>
+        <dt>저가</dt><dd className="down">{won(data.l[i])}</dd>
+      </dl>
     </div>
   );
 }

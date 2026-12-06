@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import CandleChart, { HILITE, SPAN_OPACITY, TRIG_OPACITY, hlineColor, lineColor } from "../components/CandleChart";
+import { useEffect, useMemo, useRef, useState } from "react";
+import CandleChart, { HILITE, SPAN_OPACITY, TRIG_OPACITY, lineColor, trimCase, type Region } from "../components/CandleChart";
 import LineChart from "../components/LineChart";
 import { Note, TopBar } from "../components/bits";
 import { dot, ratio, short, upDown, won } from "../format";
@@ -60,16 +60,21 @@ export default function Tendency({ data, onBack, onNext }: { data: AnalysisResul
 
 function Page({ t, horizon }: { t: T; horizon: number }) {
   const [si, setSi] = useState(0);
-  const [info, setInfo] = useState(false);     // 차트를 누르면 나오는 설명 카드
+  const [info, setInfo] = useState<Region | null>(null);   // 차트를 누른 영역 → 그 영역의 설명 카드
   useEffect(() => {
     setSi(0);
   }, [t.id]);
   useEffect(() => {
-    setInfo(false);
+    setInfo(null);
   }, [t.id, si]);
   const s = t.stocks[si];
+  // 사례 차트는 매매일 전 6개월 ~ 매매일만
+  const cc = useMemo(() => (s?.candle ? trimCase(s.candle) : null), [s]);
   // 차트 위 등락률: 사례 차트면 그 구간, 아니면(예전 결과) 최근 1년
-  const change = s?.candle ? s.candle.c[s.candle.c.length - 1] / s.candle.c[0] - 1 : s?.change ?? null;
+  const change = cc ? cc.c[cc.c.length - 1] / cc.c[0] - 1 : s?.change ?? null;
+  // 누른 영역에 보여 줄 게 있을 때만 카드를 연다 (같은 영역을 다시 누르면 닫힘)
+  const tap = (r: Region) => setInfo((v) => (v === r || (r === "chart" && !cc?.lines?.length) ? null : r));
+  const tapHint = cc && (cc.span || cc.trigger >= 0 ? "노란 영역을 누르면 설명, " : cc.lines?.length ? "차트를 누르면 설명, " : "");
   return (
     <div className="page">
       <div className="t-head">
@@ -85,11 +90,11 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
             <span className={upDown(change)}>{ratio(change)}</span>
             <small>{s.candle ? (s.count > 1 ? `${s.count}건 중 가장 최근 사례` : "가장 최근 사례") : "최근 1년"}</small>
           </div>
-          {s.candle ? (
+          {cc ? (
             <>
-              <CandleChart data={s.candle} side={t.side} onTap={() => setInfo((v) => !v)}
-                           overlay={info && <CaseInfo c={s.candle} side={t.side} />} />
-              <p className="cc-hint">차트를 누르면 설명이 나와요 · 옆으로 밀면 이전·이후 흐름</p>
+              <CandleChart data={cc} side={t.side} active={info} onTap={tap}
+                           overlay={info && <CaseInfo c={cc} kind={info} onClose={() => setInfo(null)} />} />
+              <p className="cc-hint">{tapHint}봉을 꾹 누르면 날짜·가격이 나와요 · 옆으로 밀면 이전 흐름</p>
             </>
           ) : (
             <>
@@ -132,26 +137,34 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
   );
 }
 
-// 사례 차트 설명 카드 (차트를 누르면 나옴): 차트에 그린 것만, 그린 순서대로
-function CaseInfo({ c, side }: { c: CaseChart; side: "buy" | "sell" }) {
-  const marks = c.marks ?? [{ i: c.trade, side, label: side === "buy" ? "다음 날 매수" : "다음 날 매도" }];
+// 사례 차트 설명 카드: 누른 영역에 대한 것만.
+//   기준선(예: 60거래일 최고가)·매수 날짜는 차트에 이미 글씨로 보이니 카드에는 넣지 않는다.
+function CaseInfo({ c, kind, onClose }: { c: CaseChart; kind: Region; onClose: () => void }) {
+  const lines = c.lines ?? [];
+  let body = null;
+  if (kind === "span" && c.span) {
+    body = (
+      <>
+        <b><i className="sw" style={{ background: HILITE, opacity: SPAN_OPACITY * 3 }} />{c.span.label}</b>
+        <small>{dot(c.dates[c.span.from])} ~ {dot(c.dates[c.span.to])}</small>
+      </>
+    );
+  } else if (kind === "trigger" && c.trigger >= 0) {
+    body = (
+      <>
+        <b><i className="sw" style={{ background: HILITE, opacity: TRIG_OPACITY + 0.3 }} />{c.trigger_label || "조건이 생긴 날"}</b>
+        <small>{dot(c.dates[c.trigger])}</small>
+      </>
+    );
+  } else if (kind === "chart" && lines.length) {
+    body = lines.map((x) => (
+      <span key={x.label}><i className="sw line" style={{ background: lineColor(x.label) }} />{x.label}</span>
+    ));
+  }
+  if (!body) return null;
   return (
-    <div className="cc-info" role="dialog" aria-label="차트 설명">
-      <b>차트 설명</b>
-      <small>{dot(c.dates[0])} ~ {dot(c.dates[c.dates.length - 1])}</small>
-      {c.span && <span><i className="sw" style={{ background: HILITE, opacity: SPAN_OPACITY * 2 }} />{c.span.label}</span>}
-      {c.trigger >= 0 && (
-        <span><i className="sw" style={{ background: HILITE, opacity: TRIG_OPACITY }} />{c.trigger_label || "조건이 생긴 날"} ({dot(c.dates[c.trigger]).slice(5)})</span>
-      )}
-      {(c.lines ?? []).map((x) => (
-        <span key={x.label}><i className="sw line" style={{ background: lineColor(x.label) }} />{x.label}</span>
-      ))}
-      {(c.hlines ?? []).map((x) => (
-        <span key={x.label}><i className="sw dash" style={{ borderColor: hlineColor(x.muted) }} />{x.label}</span>
-      ))}
-      {marks.map((m, k) => (
-        <span key={k}><i className={`sw ${m.side}`} />{m.label} ({dot(c.dates[m.i]).slice(5)})</span>
-      ))}
+    <div className="cc-info" role="dialog" aria-label="차트 설명" onClick={onClose}>
+      {body}
     </div>
   );
 }
