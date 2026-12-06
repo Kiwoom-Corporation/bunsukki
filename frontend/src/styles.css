@@ -237,6 +237,8 @@ img { display: block; }
 .ranking { background: var(--bg-gray); padding: 0 0 40px; }
 .rk-head { display: flex; justify-content: space-between; align-items: center; padding: 60px 18px 0; }
 .rk-head h1 { font-size: 26px; font-weight: 700; margin: 0; }
+.rk-tabs { display: flex; align-items: baseline; gap: 14px; }
+.rk-tabs button { border: 0; background: none; padding: 0; font: inherit; font-size: 26px; font-weight: 700; color: #c5cad1; cursor: pointer; }
 .round-btn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; display: flex; align-items: center; justify-content: center; }
 .title-row { display: flex; justify-content: space-between; align-items: baseline; padding: 26px 18px 12px; }
 .title-row b { font-size: 16px; }
@@ -250,12 +252,17 @@ img { display: block; }
 .my-card .m small { font-size: 13px; color: #6b7684; }
 .my-card .v { margin-left: auto; font-size: 24px; font-weight: 700; }
 .my-card .f { border-top: 1px solid #f0f1f3; padding-top: 14px; font-size: 13px; color: #333; }
+.my-card.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+               background: transparent; border: 1.5px dashed #d1d6db; box-shadow: none; font: inherit; font-size: 14px; font-weight: 600; color: #6b7684; }
+.my-card.add .plus { width: 36px; height: 36px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center;
+                     font-size: 22px; font-weight: 400; color: #191f28; }
 .list-card { background: #fff; border-radius: 20px; margin: 0 18px; padding: 8px 20px; }
 .lr { display: grid; grid-template-columns: 32px 54px 1fr auto; align-items: center; height: 68px; width: 100%; border: 0; background: none; padding: 0; text-align: left; font: inherit; }
 .lr:active { background: #f7f8fa; }
-.lr .n { font-size: 15px; color: #6b7684; font-weight: 500; padding-left: 4px; }
-.lr .n.best { color: #000; font-weight: 700; }
-.lr b { font-size: 17px; font-weight: 700; }
+.lr .n { font-size: 15px; color: #000; font-weight: 700; padding-left: 4px; }
+.lr b { font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.star { width: 16px; height: 16px; flex: none; fill: none; stroke: #191f28; stroke-width: 1.6; stroke-linejoin: round; }
+.star.on { fill: #ffc21a; stroke: #ffc21a; }
 .badge { display: inline-block; background: #eceef1; color: #4e5968; font-size: 11px; font-weight: 600; border-radius: 6px; padding: 2px 6px; margin-left: 6px; vertical-align: 2px; }
 .lr small { display: block; font-size: 13px; color: #6b7684; margin-top: 2px; }
 .lr .v { font-size: 16px; font-weight: 700; }
