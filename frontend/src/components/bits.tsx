@@ -1,10 +1,20 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { hero } from "../heroes";
 
 const LOGO_COLORS = ["#1428a0", "#e4002b", "#005eb8", "#00a651", "#f37321", "#6b3fa0", "#0a7e8c", "#c8102e", "#2d2d2d", "#00704a"];
 
-// 종목 로고 자리: 실제 로고 대신 종목명 첫 글자 (회사 로고는 상표라 쓰지 않음)
+// 종목 로고: public/logos/종목코드.png (코스피200 201종목, Figma '코스피200 종목 로고 · 이름'에서 잘라 냄).
+// 이미지가 없는 종목은 종목명 첫 글자 동그라미로 대신한다.
 export function StockLogo({ name, code, size = 37 }: { name: string; code: string; size?: number }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [code]);
+  if (!failed) {
+    return (
+      <span className="logo img" style={{ width: size, height: size }}>
+        <img src={`/logos/${code}.png`} alt={name} width={size} height={size} onError={() => setFailed(true)} />
+      </span>
+    );
+  }
   const c = LOGO_COLORS[[...code].reduce((a, ch) => a + ch.charCodeAt(0), 0) % LOGO_COLORS.length];
   return (
     <span className="logo" style={{ background: c, width: size, height: size, fontSize: size * 0.4 }}>
