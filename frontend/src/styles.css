@@ -165,13 +165,9 @@ img { display: block; }
 .flip-back .ev-sub { font-size: 12px; color: #6b7684; margin: 0 0 12px; }
 .flip-back .ev-chart { display: block; }
 .flip-back .ev-axis { display: flex; justify-content: space-between; font-size: 11px; color: #8b95a1; margin: 4px 36px 14px 0; }
-.flip-back .ev-bars-title { font-size: 13px; font-weight: 700; margin: auto 0 6px; }
-.ev-bar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6b7684; margin: 5px 0; }
-.ev-bar.me { color: #191f28; }
-.ev-bar .nm { width: 122px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ev-bar .track { flex: 1; height: 8px; background: rgba(255, 255, 255, .6); border-radius: 4px; overflow: hidden; }
-.ev-bar .track span { display: block; height: 100%; border-radius: 4px; }
-.ev-bar b { width: 40px; text-align: right; }
+.flip-back .ev-instinct { margin-top: auto; }
+.flip-back .ev-instinct b { display: block; font-size: 15px; font-weight: 700; margin-bottom: 6px; color: #191f28; }
+.flip-back .ev-instinct ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: #4e5968; }
 .pills { display: flex; justify-content: center; gap: 11px; margin: 14px 0 34px; }
 .pill-btn { border: 1px solid #d1d6db; border-radius: 40px; height: 32px; padding: 0 14px; display: flex; align-items: center; gap: 6px; font-size: 14px; background: #fff; }
 .pill-btn svg { width: 15px; height: 15px; fill: none; stroke: #000; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

@@ -12,7 +12,6 @@ export default function Hero({ data, onExit, onMore, onRanking }: {
   onRanking: () => void;
 }) {
   const t = data.hero.type;
-  const h = hero(t.character);
   const [liked, setLiked] = useState(false);
   const acc = data.account;
 
@@ -50,14 +49,6 @@ export default function Hero({ data, onExit, onMore, onRanking }: {
       </div>
 
       <div className="body">
-        <div className="instinct">
-          <b>{t.character} 본능은 · {h.instinct || t.name}</b>
-          <ul>
-            <li>{t.desc}</li>
-            <li>매수 직전 20거래일이 '{t.name}' 모양 · {t.total}건 중 {t.n}건({t.share}%)</li>
-          </ul>
-        </div>
-
         <div className="box">
           <h3>이 유형이 투자한 TOP3 종목</h3>
           <div>
@@ -100,7 +91,7 @@ function deepen(hex: string): string {
   return `hsl(${Math.round(hue * 60 + 360) % 360} 32% 36%)`;
 }
 
-// 영웅 카드: 누르면 뒤집혀서 근거(매수 직전 20거래일 흐름 · 모양별 비율)를 보여 준다
+// 영웅 카드: 누르면 뒤집혀서 근거(매수 직전 20거래일 흐름 · 캐릭터 설명)를 보여 준다
 function FlipCard({ data }: { data: AnalysisResult }) {
   const t = data.hero.type;
   const h = hero(t.character);
@@ -141,8 +132,7 @@ function Evidence({ data, ink }: { data: AnalysisResult; ink: string }) {
   const lines = data.hero.matches
     .filter((m) => m.shape.key === t.key && m.line?.length)
     .map((m) => m.line!.map((v) => v ?? 0));
-  const top = data.hero.type_table.slice(0, 3);
-  const mx = Math.max(...top.map((x) => x.share), 1);
+  const h = hero(t.character);
 
   const n = lines[0]?.length ?? 0;
   const W = 280, H = 150, pl = 4, pr = 36, pt = 8, pb = 8;
@@ -171,14 +161,13 @@ function Evidence({ data, ink }: { data: AnalysisResult; ink: string }) {
           <div className="ev-axis"><span>20거래일 전</span><span>매수 전날</span></div>
         </>
       )}
-      <p className="ev-bars-title">전체 매수 {t.total}건 중 모양별 비율</p>
-      {top.map((x, k) => (
-        <div className={`ev-bar ${k ? "" : "me"}`} key={x.key}>
-          <span className="nm">{x.character} · {x.name.replace(/형$/, "")}</span>
-          <span className="track"><span style={{ width: `${(x.share / mx) * 100}%`, background: ink, opacity: k ? 0.35 : 1 }} /></span>
-          <b>{x.share}%</b>
-        </div>
-      ))}
+      <div className="ev-instinct">
+        <b>{t.character} 본능은 · {h.instinct || t.name}</b>
+        <ul>
+          <li>{t.desc}</li>
+          <li>매수 직전 20거래일이 '{t.name}' 모양 · {t.total}건 중 {t.n}건({t.share}%)</li>
+        </ul>
+      </div>
     </>
   );
 }
