@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Avatar, Quote, StockLogo } from "../components/bits";
 import { hero, USER_NAME } from "../heroes";
 import { pct } from "../format";
@@ -31,7 +31,7 @@ export default function Hero({ data, onExit, onMore, onRanking }: {
       <p className="acct">{acc.broker} · {acc.label}{acc.masked ? `(${acc.masked})` : ""}</p>
       <h2 className="hello">{USER_NAME}님의 매매 성향은</h2>
 
-      <FlipCard data={data} />
+      <FlipCard t={t} back={(ink) => <Evidence data={data} ink={ink} />} />
 
       <div className="pills">
         <button className={`pill-btn ${liked ? "liked" : ""}`} onClick={() => setLiked(!liked)}>
@@ -82,7 +82,7 @@ export default function Hero({ data, onExit, onMore, onRanking }: {
 }
 
 // 카드 색(연한 파스텔)을 같은 색상의 진한 색으로: 뒷면 선·막대 색
-function deepen(hex: string): string {
+export function deepen(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -92,8 +92,11 @@ function deepen(hex: string): string {
 }
 
 // 영웅 카드: 누르면 뒤집혀서 근거(매수 직전 20거래일 흐름 · 캐릭터 설명)를 보여 준다
-function FlipCard({ data }: { data: AnalysisResult }) {
-  const t = data.hero.type;
+//   내 영웅(근거 = 내 매수들)과 다른 영웅(근거 = 대표 모양) 모두 이 카드를 쓴다 → back 에 뒷면 내용
+export function FlipCard({ t, back: renderBack }: {
+  t: { title: string; character: string; quote: string };
+  back: (ink: string) => ReactNode;
+}) {
   const h = hero(t.character);
   const [back, setBack] = useState(false);
   const [peek, setPeek] = useState(true);              // 처음 한 번 살짝 들썩여서 뒤집을 수 있다는 걸 알려 줌
@@ -118,7 +121,7 @@ function FlipCard({ data }: { data: AnalysisResult }) {
             <Quote text={t.quote} />
           </div>
           <div className="hero-card flip-back" style={{ background: bg }} aria-hidden={!back}>
-            <Evidence data={data} ink={ink} />
+            {renderBack(ink)}
           </div>
         </div>
       </div>
