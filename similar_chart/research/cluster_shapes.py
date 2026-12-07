@@ -30,6 +30,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import chart_match as cm
 
+if not hasattr(cm, "CENTROID_CSV"):
+    sys.exit("이 스크립트는 옛 10형(대표 선 군집화)용입니다. 지금 9형 템플릿은 kospi200_pattern/select_n_patterns.py 로 학습하고\n"
+             "output/learned_templates.json 을 similar_chart/data/pattern_templates.json 으로 복사합니다.")
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--k", type=int, default=10)
 ap.add_argument("--step", type=int, default=5, help="구간을 몇 거래일씩 밀면서 뽑을지")

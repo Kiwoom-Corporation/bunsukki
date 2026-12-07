@@ -1,5 +1,5 @@
 import LineChart from "../components/LineChart";
-import { Note, StockLogo, TopBar } from "../components/bits";
+import { FewStocks, Note, StockLogo, TopBar } from "../components/bits";
 import { hero } from "../heroes";
 import { pct, upDown, won } from "../format";
 import type { HeroView } from "../types";
@@ -75,6 +75,7 @@ export default function HeroDetail({ view, onBack, fav, onFav }: {
               </span>
             </div>
           ))}
+          <FewStocks character={t.character} n={view.portfolio.length} />
         </div>
         <Note />
       </div>

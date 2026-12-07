@@ -96,6 +96,7 @@ export interface HeroType extends ShapeRef {
   n: number;
   share: number;
   total: number;
+  unclassified?: number; // 어느 형과도 충분히 닮지 않은 매수 수 (total 에 포함)
   rank: number;
   ret: number;
 }

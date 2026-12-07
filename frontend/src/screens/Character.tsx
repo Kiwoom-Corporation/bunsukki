@@ -1,4 +1,4 @@
-import { Avatar, StockLogo, TopBar } from "../components/bits";
+import { Avatar, FewStocks, StockLogo, TopBar } from "../components/bits";
 import { SHAPE_LINES, shapeLabel, shapePath } from "../shapes";
 import { FlipCard } from "./Hero";
 import { hero } from "../heroes";
@@ -44,6 +44,7 @@ export default function Character({ info, portfolio, ranking, onBack, onMore }: 
                 <span className="nm">{p.name}</span>
               </div>
             ))}
+            <FewStocks character={info.character} n={portfolio.length} />
           </div>
           <button className="btn" onClick={onMore}>더 보기</button>
         </div>

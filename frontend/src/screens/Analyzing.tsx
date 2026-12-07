@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 const CARDS = [
   { title: "체결 내역을 정리하고 있어요", body: "분할 매수·매도를 포지션 단위로 묶고, 결제일을 체결일로 맞춰요." },
   { title: "15가지 매매 습관을 확인해요", body: "산 날·판 날의 차트가 우연보다 자주 겹치는 조건을 통계로 찾아요." },
-  { title: "매수 직전 20거래일을 선으로 그려요", body: "그 모양을 10가지 형과 비교해 나와 닮은 영웅을 찾아요." },
+  { title: "매수 직전 20거래일을 선으로 그려요", body: "그 모양을 9가지 형과 비교해 나와 닮은 영웅을 찾아요." },
 ];
 
 export default function Analyzing({ done, onCancel }: { done: boolean; onCancel: () => void }) {

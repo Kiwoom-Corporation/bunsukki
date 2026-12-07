@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Avatar, Quote, StockLogo } from "../components/bits";
+import { Avatar, FewStocks, Quote, StockLogo } from "../components/bits";
 import { hero, USER_NAME } from "../heroes";
 import { pct } from "../format";
 import type { AnalysisResult } from "../types";
@@ -59,6 +59,7 @@ export default function Hero({ data, onExit, onMore, onRanking }: {
                 <span className="nm">{p.name}</span>
               </div>
             ))}
+            <FewStocks character={data.hero.type.character} n={data.hero.portfolio.length} />
           </div>
           <button className="btn" onClick={onMore}>자세히 보기</button>
         </div>

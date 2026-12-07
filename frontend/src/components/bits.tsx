@@ -32,6 +32,12 @@ export function Avatar({ character, size = 40 }: { character: string; size?: num
   );
 }
 
+// 그 형으로 판정된 코스피200 종목이 3개보다 적은 날: 안 닮은 종목으로 채우지 않고 알려 준다
+export function FewStocks({ character, n }: { character: string; n: number }) {
+  if (n >= 3) return null;
+  return <p className="few">{n === 0 ? `오늘은 ${character}형 종목이 없어요` : `오늘은 ${character}형 종목이 ${n}개뿐이에요`}</p>;
+}
+
 export function BackIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden>

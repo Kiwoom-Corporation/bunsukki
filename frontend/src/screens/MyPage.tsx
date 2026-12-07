@@ -6,7 +6,7 @@ import type { Account, RankingRow } from "../types";
 // 마이페이지: 지난 분석 리포트 · 즐겨찾기한 영웅 (+ 영웅 추가하기 시트)
 export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick, onFav, onAlarm, onTab }: {
   accounts: Account[];
-  heroes: RankingRow[]; // 영웅 10명 (형 key · 이름 · 캐릭터)
+  heroes: RankingRow[]; // 영웅 9명 (형 key · 이름 · 캐릭터)
   favs: string[];
   unread: number;
   onOpen: (id: string) => void; // 리포트 → 그 계좌의 영웅 확인

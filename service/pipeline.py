@@ -326,7 +326,7 @@ def _shape(key):
 
 
 def characters_meta() -> list[dict]:
-    """캐릭터 10명의 형 이름·카드 문구 (chart_match.SHAPES)"""
+    """캐릭터 9명의 형 이름·카드 문구 (chart_match.SHAPES)"""
     return [{"key": s.key, "name": s.name, "character": s.character, "title": s.title, "quote": s.quote,
              "desc": s.desc} for s in cm.SHAPES]
 
@@ -355,11 +355,12 @@ def hero_section(trades: pd.DataFrame, prices: dict, names: dict, snap: dict) ->
 
     ranking = snap["ranking"]
     mine = next(r for r in ranking if r["key"] == key)
-    total = int(table["n"].sum())
+    total = len(buys)                                   # 미분류 매수도 분모에 넣는다
+    unclassified = sum(b["shape"]["key"] == cm.NONE for b in buys)
     return {
         "type": {"key": s.key, "name": s.name, "character": s.character, "title": s.title, "quote": s.quote,
                  "desc": s.desc, "n": int(table.loc[key, "n"]), "share": _f(table.loc[key, "share"] * 100, 1),
-                 "total": total, "rank": mine["rank"], "ret": mine["ret"]},
+                 "total": total, "unclassified": int(unclassified), "rank": mine["rank"], "ret": mine["ret"]},
         "type_table": [{**_shape(k), "n": int(r.n), "share": _f(r.share * 100, 1)} for k, r in table.iterrows()],
         "portfolio": snap["portfolios"][key],
         "matches": matches,

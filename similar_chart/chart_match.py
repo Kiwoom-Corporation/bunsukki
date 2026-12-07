@@ -2,32 +2,36 @@
 chart_match.py — 유사 차트 종목 찾기 (기능 2, 한 파일 버전)
 
 내가 산 종목의 '매수 직전 20거래일' 차트를 선 하나로 긋고,
-  ① 그 선이 무슨 형(횡보 후 급등형, V자 반등형 …)인지 판정해서 삼국지 캐릭터로 바꾸고
+  ① 그 선이 무슨 형(긴 잠복 후 급등형, 막판 V자 반등형 …)인지 판정해서 삼국지 캐릭터로 바꾸고
   ② 코스피200 종목의 '지금(전날까지) 20거래일' 선과 비교해 제일 비슷한 종목을 찾는다.
 
     from chart_match import analyze_user
-    result = analyze_user(trades_df, prices_by_code, names, candidates)
+    result = analyze_user(trades_df, prices_by_code, candidates)
 
 ────────────────────────────────────────────────────────────────────
 원칙
   1) 구간: 내 매수는 [매수일 20거래일 전 ~ 매수 전날], 코스피200은 [기준일 20거래일 전 ~ 기준일(전날)].
      둘 다 '전날 종가까지'라서 같은 조건으로 비교된다. (기능 1과 같은 '미래 참조 없음' 원칙)
   2) 매수 단위: 포지션(0주 → 보유 → 0주)마다 첫 매수 1건. 물타기·분할매수는 같은 선이라 세지 않는다.
-  3) 선 긋기: 종가를 3일 이동평균으로 다듬고(잔파도 제거), z-정규화(가격대·변동폭 제거)해서 '모양'만 남긴다.
-  4) 유사도(0~100) = 모양 80% + 출렁임 크기 20%
+  3) 선 긋기: 로그 종가 → 가우시안 스무딩(σ=1) → z-정규화. 가격대·변동폭을 지우고 '모양'만 남긴다.
+  4) 형 판정 (kospi200_pattern 과 같은 방식, 9형):
+       ① 추세: 20거래일 수익률(마지막 종가/첫 종가−1)로 상승 / 보합 / 하락 (기준값은 템플릿 파일의 thresholds)
+       ② 모양: 같은 추세의 템플릿들과 피어슨 상관 → 가장 높은 템플릿
+       ③ 최고 상관이 0.7 미만이면 '미분류' (어느 형도 아님)
+     템플릿 = 코스피200 구성종목의 최근 2년 20거래일 선을 추세별로 k-평균으로 묶은 대표 선 9개
+     (data/pattern_templates.json ← kospi200_pattern/output/learned_templates.json).
+  5) 그 사람의 캐릭터 = 매수들 중 가장 많이 나온 형 (미분류 제외, 동률이면 템플릿에 더 잘 맞은 형).
+  6) 캐릭터 종목 = 지금 차트가 그 형으로 판정된(상관 0.7 이상) 코스피200 종목, 상관 높은 순. 없으면 비워 둔다.
+  7) 매매별 닮은 종목(유사도 0~100) = 모양 80% + 출렁임 크기 20%
        모양 = (피어슨 상관 + DTW 유사도) / 2   ← DTW: 며칠 밀린 같은 모양도 비슷하다고 봄
-       출렁임 크기 = 두 선의 (최고-최저)/평균 비율 중 작은 쪽 ÷ 큰 쪽  ← +3% 완만한 상승과 +40% 폭등을 구분
-  5) 형 판정: 실제 시세 20거래일 선 수만 개를 모양끼리 자동으로 묶은 10개 군집(데이터로 찾은 형)의
-     대표 선 중 가장 가까운 것. 사람이 정한 기준값 없이, 군집화와 같은 거리로 판정한다.
-  6) 그 사람의 캐릭터 = 매수들 중 가장 많이 나온 형 (동률이면 대표 선에 더 잘 맞은 형).
-  7) '이 유형과 맞는 종목' = 지금 차트가 같은 형인 코스피200 종목을, 내 그 형 매수 선들과의 최고 유사도 순으로.
-     내가 산 종목 자신은 후보에서 뺀다.
+       출렁임 크기 = 두 선의 (최고-최저)/평균 비율 중 작은 쪽 ÷ 큰 쪽
 
 목차
   0. 설정   1. 선 만들기   2. 유사도   3. 형·캐릭터   4. 매수 뽑기   5. 매칭   6. 데이터 불러오기
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -46,12 +50,12 @@ OUT_DIR = HERE / "output"
 
 @dataclass(frozen=True)
 class MatchConfig:
-    window: int = 20            # 비교 구간: 20거래일 (30일과 변별력은 같고, 화면의 '20거래일 수익률'과 기간을 맞춤.
-                                #  60일은 1등 유사도 80점 이상이 49%→28%로 떨어져 부적합)
-    smooth: int = 3             # 선 다듬기: 3일 이동평균
+    window: int = 20            # 비교 구간: 20거래일 (템플릿 파일의 window 와 같아야 한다)
+    sigma: float = 1.0          # 선 다듬기: 가우시안 스무딩 강도 (템플릿 학습 때와 같은 값)
+    min_corr: float = 0.7       # 형 판정: 최고 상관이 이 값 미만이면 미분류
     dtw_band: int = 3           # DTW가 허용하는 최대 날짜 밀림(거래일)
-    w_shape: float = 0.8        # 유사도 = 모양 80% + 출렁임 크기 20%
-    top_n: int = 10             # '이 유형과 맞는 종목' 최대 개수 (화면은 3개 + 더보기)
+    w_shape: float = 0.8        # 매매별 유사도 = 모양 80% + 출렁임 크기 20%
+    top_n: int = 10             # 캐릭터 종목 최대 개수 (화면은 3개)
 
 
 @dataclass
@@ -66,25 +70,32 @@ SETTINGS = Settings()
 # 1. 선 만들기
 # ════════════════════════════════════════════════════════════════════
 def window_closes(px: pd.DataFrame, end_pos: int, cfg: MatchConfig | None = None) -> np.ndarray | None:
-    """end_pos 행(포함)으로 끝나는 종가. 다듬기용으로 앞쪽 (smooth-1)일을 더 가져온다. 모자라면 None."""
+    """end_pos 행(포함)으로 끝나는 종가 window개. 모자라면 None."""
     cfg = cfg or SETTINGS.match
-    need = cfg.window + cfg.smooth - 1
-    start = end_pos - need + 1
+    start = end_pos - cfg.window + 1
     if start < 0 or end_pos >= len(px):
         return None
     return px["close"].to_numpy(dtype=float)[start:end_pos + 1]
 
 
+def gauss_smooth(x: np.ndarray, sigma: float) -> np.ndarray:
+    """가우시안 스무딩. scipy.ndimage.gaussian_filter1d(x, sigma, mode="nearest") 와 같은 값
+    (반경 4σ, 양 끝은 끝값을 이어 붙임). Vercel 함수에 scipy 를 싣지 않으려고 numpy 로 쓴다."""
+    r = int(4.0 * sigma + 0.5)
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2)
+    return np.convolve(np.pad(x, r, mode="edge"), k / k.sum(), mode="valid")
+
+
 def make_line(closes: np.ndarray, cfg: MatchConfig | None = None) -> dict:
-    """종가 → {'raw': 실제 종가 window개, 'smooth': 다듬은 선, 'z': 모양(z-정규화), 'amp': 출렁임 크기}"""
+    """종가 → {'raw': 실제 종가 window개, 'smooth': 다듬은 선(가격), 'z': 모양(z-정규화),
+               'amp': 출렁임 크기, 'ret': 구간 수익률(마지막/첫 종가 − 1)}"""
     cfg = cfg or SETTINGS.match
-    k = cfg.smooth
-    sm = np.convolve(closes, np.ones(k) / k, mode="valid")[-cfg.window:]
     raw = closes[-cfg.window:]
+    sm = gauss_smooth(np.log(raw), cfg.sigma)
     sd = sm.std()
     z = (sm - sm.mean()) / sd if sd > 0 else np.zeros_like(sm)
     amp = float((raw.max() - raw.min()) / raw.mean())
-    return {"raw": raw, "smooth": sm, "z": z, "amp": amp}
+    return {"raw": raw, "smooth": np.exp(sm), "z": z, "amp": amp, "ret": float(raw[-1] / raw[0] - 1)}
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -130,9 +141,10 @@ def similarity(la: dict, lb: dict, cfg: MatchConfig | None = None) -> dict:
 
 # ════════════════════════════════════════════════════════════════════
 # 3. 형 · 캐릭터
-#    형 = 실제 시세 20거래일 선(109종목, 2018~2026, 5거래일 간격)을 k-평균으로 10개로 묶은 군집.
-#    대표 선(군집 평균)은 data/shape_centroids.csv 에 있고, research/cluster_shapes.py --save 로 다시 만든다.
-#    판정 = 대표 선 10개 중 z-정규화 선과의 거리가 가장 가까운 것 (군집화 때와 같은 기준).
+#    형 9개 = 코스피200 구성종목의 최근 2년 20거래일 선을 추세(상승/보합/하락)별로 k-평균으로 묶은 템플릿.
+#    kospi200_pattern/select_n_patterns.py 가 만든 learned_templates.json 을 data/pattern_templates.json 으로 복사해 쓴다.
+#    이름·캐릭터·카드 문구도 그 파일에 들어 있다 (원본은 kospi200_pattern/pattern_names.json).
+#    판정 = 추세가 같은 템플릿 중 상관이 가장 높은 것, min_corr 미만이면 미분류 (classify_templates.py 와 같음).
 # ════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class Shape:
@@ -142,56 +154,73 @@ class Shape:
     title: str         # 카드 큰 제목 위 한 줄 ("○○하는")
     quote: str         # 카드 아래 대사
     desc: str          # 근거 설명 한 줄
+    trend: str = ""    # 상승 / 보합 / 하락
+    story: str = ""    # 캐릭터와 모양을 잇는 이야기
 
 
-SHAPES: list[Shape] = [
-    Shape("breakout", "횡보 후 급등형", "여포", "급등하는 주식에 돌격하는", "생각은 나중에, 일단 돌격이다",
-          "잠잠하던 종목이 막 치솟기 시작할 때 샀어요"),
-    Shape("stair_up", "계단식 상승형", "관우", "바닥을 딛고 오르는 길만 걷는", "정도(正道)를 걷는 자는 흔들리지 않는다",
-          "바닥에서 올라와 위에 자리 잡은 종목을 샀어요"),
-    Shape("rest_top", "상승 후 쉬어가기형", "조조", "오르다 숨 고를 때 낚아채는", "때가 오면 놓치지 않는다",
-          "크게 오른 뒤 높은 곳에서 숨 고르는 종목을 샀어요"),
-    Shape("v", "V자 반등형", "조자룡", "바닥에서 튀어 오를 때 뛰어드는", "위기 속에서도 길은 있다",
-          "빠르게 빠졌다가 곧바로 반등하는 V자에서 샀어요"),
-    Shape("u", "U자 둥근바닥형", "제갈량", "둥근 바닥을 끝까지 기다리는", "모든 것은 계획대로",
-          "천천히 둥글게 바닥을 다진 뒤 회복하는 U자(컵)에서 샀어요"),
-    Shape("crash_base", "급락 후 바닥다지기형", "순욱", "폭풍이 지나간 뒤 조용히 들어가는", "서두르지 않고 바닥을 확인한다",
-          "크게 떨어진 뒤 바닥을 다지는 종목을 샀어요"),
-    Shape("spike_back", "급등 후 되돌림형", "초선", "화려한 고점의 유혹에 끌리는", "아름다운 것엔 가시가 있는 법",
-          "확 치솟았다가 되돌아오는 종목을 샀어요"),
-    Shape("mountain", "산 모양형", "유비", "올랐다 내려온 종목을 다시 품는", "떠난 것도 언젠가 돌아온다",
-          "올랐다가 다시 내려와 제자리로 온 종목을 샀어요"),
-    Shape("slide_stop", "하락 후 멈춤형", "동탁", "내리막 끝 종목을 끌어안는", "싸게 샀으니 내 것이다",
-          "계속 내려가다 멈춘 종목을 샀어요"),
-    Shape("breakdown", "횡보 후 급락형", "장비", "급락하는 주식에 뛰어드는", "떨어지면 더 산다, 겁은 없다",
-          "잠잠하다 갑자기 떨어지는 종목을 샀어요"),
-]
+TEMPLATE_JSON = DATA_DIR / "pattern_templates.json"
+NONE = "none"                                   # 미분류 (어느 템플릿과도 min_corr 미만)
+# 템플릿 모양(desc) → 형 키, 매수 근거 한 줄. 템플릿을 다시 학습해 순서가 바뀌어도 모양이 같으면 같은 키가 붙는다.
+_KEY_BY_DESC = {
+    "상승-횡보-횡보": ("hold_high", "크게 오른 뒤 높은 곳에서 버티는 종목을 샀어요"),
+    "횡보-상승-상승": ("late_surge", "오래 잠잠하다 막 치솟기 시작한 종목을 샀어요"),
+    "상승-하락-횡보": ("spike_back", "올랐다가 되돌아와 쉬고 있는 종목을 샀어요"),
+    "하락-상승-상승": ("u", "내려갔다가 바닥을 딛고 올라오는 종목을 샀어요"),
+    "상승-횡보-하락": ("mountain", "올랐다가 다시 내려와 제자리로 온 종목을 샀어요"),
+    "하락-하락-상승": ("v", "계속 내려가다 막판에 반등하기 시작한 종목을 샀어요"),
+    "횡보-상승-하락": ("surge_drop", "뒤늦게 치솟았다가 바로 꺾인 종목을 샀어요"),
+    "하락-횡보-횡보": ("crash_base", "크게 떨어진 뒤 바닥을 다지는 종목을 샀어요"),
+    "횡보-하락-하락": ("breakdown", "잠잠하다 갑자기 떨어지는 종목을 샀어요"),
+}
+
+
+def _load_templates() -> tuple[list[Shape], dict[str, np.ndarray], tuple[float, float]]:
+    if not TEMPLATE_JSON.exists():
+        raise FileNotFoundError(f"{TEMPLATE_JSON} 없음 → kospi200_pattern/output/learned_templates.json 을 복사하세요")
+    meta = json.loads(TEMPLATE_JSON.read_text(encoding="utf-8"))
+    if meta["window"] != SETTINGS.match.window:
+        raise ValueError(f"템플릿 구간 {meta['window']} ≠ 비교 구간 {SETTINGS.match.window}거래일")
+    shapes, lines = [], {}
+    for t in meta["templates"]:
+        if t["desc"] not in _KEY_BY_DESC:
+            raise ValueError(f"템플릿 모양 '{t['desc']}' 에 붙일 형 키가 없습니다 → chart_match._KEY_BY_DESC 에 추가하세요")
+        key, why = _KEY_BY_DESC[t["desc"]]
+        shapes.append(Shape(key, t.get("label", t["desc"]), t["name"], t.get("card_modifier", ""),
+                            t.get("card_quote", ""), why, t["trend"], t.get("story", "")))
+        v = np.array(t["shape"], dtype=float)
+        lines[key] = (v - v.mean()) / v.std()
+    lo, hi = meta["thresholds"]
+    return shapes, lines, (float(lo), float(hi))
+
+
+SHAPES, _TEMPLATES, THRESHOLDS = _load_templates()
 SHAPE_BY_KEY = {s.key: s for s in SHAPES}
-CENTROID_CSV = DATA_DIR / "shape_centroids.csv"
-_CENTROIDS: dict[str, np.ndarray] | None = None
+SHAPE_BY_KEY[NONE] = Shape(NONE, "미분류", "", "", "", "어느 형과도 충분히 닮지 않았어요")
 
 
-def centroids() -> dict[str, np.ndarray]:
-    """형 키 → 대표 선(z-정규화, window개). 처음 부를 때 data/shape_centroids.csv 에서 읽는다."""
-    global _CENTROIDS
-    if _CENTROIDS is None:
-        if not CENTROID_CSV.exists():
-            raise FileNotFoundError(f"{CENTROID_CSV} 없음 → python similar_chart/research/cluster_shapes.py --save")
-        df = pd.read_csv(CENTROID_CSV, index_col="key")
-        if df.shape[1] != SETTINGS.match.window:
-            raise ValueError(f"대표 선 길이 {df.shape[1]} ≠ 비교 구간 {SETTINGS.match.window}거래일 → 군집화를 다시 돌리세요")
-        _CENTROIDS = {k: df.loc[k].to_numpy(dtype=float) for k in df.index}
-    return _CENTROIDS
+def templates() -> dict[str, np.ndarray]:
+    """형 키 → 템플릿 선(z-정규화, window개)"""
+    return _TEMPLATES
 
 
-def classify(line: dict) -> dict:
-    """{'key': 형 키, 'fit': 대표 선과의 모양 점수(0~100), 'rule': 근거}"""
-    C = centroids()
-    dist = {k: float(((line["z"] - c) ** 2).sum()) for k, c in C.items()}
-    key = min(dist, key=dist.get)
-    fit = shape_score(line["z"], (C[key] - C[key].mean()) / C[key].std())["shape"]
-    raw = line["raw"]
-    return {"key": key, "fit": fit, "rule": f"대표 선 일치 {fit:.0f}점, {len(raw)}일 {raw[-1] / raw[0] - 1:+.1%}"}
+def trend_of(ret: float) -> str:
+    lo, hi = THRESHOLDS
+    return "상승" if ret > hi else "하락" if ret < lo else "보합"
+
+
+def classify(line: dict, cfg: MatchConfig | None = None) -> dict:
+    """{'key': 형 키 또는 NONE(미분류), 'best': 기준과 상관없이 가장 닮은 형, 'corr': 그 상관,
+        'fit': 상관×100 (0~100), 'trend': 추세, 'rule': 근거}"""
+    cfg = cfg or SETTINGS.match
+    tr = trend_of(line["ret"])
+    n = len(line["z"])
+    corr = {s.key: float(_TEMPLATES[s.key] @ line["z"] / n) for s in SHAPES if s.trend == tr}
+    best = max(corr, key=corr.get)
+    c = corr[best]
+    key = best if c >= cfg.min_corr else NONE
+    return {"key": key, "best": best, "corr": c, "fit": max(c, 0.0) * 100, "trend": tr,
+            "rule": f"{tr}({line['ret']:+.1%}), {SHAPE_BY_KEY[best].name} 상관 {c:.2f}"
+                    + ("" if key != NONE else f" < {cfg.min_corr} → 미분류")}
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -283,10 +312,13 @@ def best_match(line: dict, cands: dict, exclude: set[str]) -> tuple[str, dict] |
 
 
 def pick_type(buys: list[dict]) -> tuple[str, pd.DataFrame]:
-    """가장 많이 나온 형. 동률이면 평균 템플릿 일치 점수가 높은 형."""
+    """가장 많이 나온 형 (미분류 제외). 동률이면 평균 템플릿 일치 점수가 높은 형.
+    비율(share)의 분모는 미분류를 포함한 전체 매수. 전부 미분류면 기준 없이 가장 닮은 형으로 센다."""
     df = pd.DataFrame([{"key": b["shape"]["key"], "fit": b["shape"]["fit"]} for b in buys])
-    tab = df.groupby("key").agg(n=("fit", "size"), fit=("fit", "mean"))
-    tab["share"] = tab["n"] / tab["n"].sum()
+    if (df["key"] == NONE).all():
+        df["key"] = [b["shape"]["best"] for b in buys]
+    tab = df[df["key"] != NONE].groupby("key").agg(n=("fit", "size"), fit=("fit", "mean"))
+    tab["share"] = tab["n"] / len(df)
     tab = tab.sort_values(["n", "fit"], ascending=False)
     return tab.index[0], tab
 
@@ -342,7 +374,7 @@ def analyze_user(trades: pd.DataFrame, prices: dict[str, pd.DataFrame], candidat
 
 # ════════════════════════════════════════════════════════════════════
 # 5-2. 캐릭터 포트폴리오 · 수익률 순위
-#    캐릭터 포트폴리오 = 그 형의 대표 선과 모양이 가장 비슷한 코스피200 3종목 (같은 비중).
+#    캐릭터 포트폴리오 = 지금 그 형으로 판정된 코스피200 종목 중 템플릿과 상관이 높은 3종목 (같은 비중).
 #    순위 = 20거래일 전에 그 시점 선으로 포트폴리오를 짜서 오늘(기준일)까지 들고 있었을 때의 수익률.
 #    ※ '지금' 포트폴리오의 지난 20일 수익률로 순위를 매기면 안 된다. 지금 선 자체가 지난 20일 움직임이라
 #      급등형(여포)이 항상 1등, 급락형(장비)이 항상 꼴찌가 되는 '답을 보고 푼 문제'가 된다.
@@ -356,17 +388,23 @@ class PortfolioConfig:
 PORTFOLIO = PortfolioConfig()
 
 
-def type_portfolios(cands: dict, n: int | None = None) -> dict[str, list[dict]]:
-    """형마다 대표 선과의 모양 점수 순으로 종목 n개. 그 형으로 판정된 종목이 먼저, 모자라면 나머지에서 점수 순."""
+def type_portfolios(cands: dict, n: int | None = None, never_empty: bool = False) -> dict[str, list[dict]]:
+    """형마다 그 형으로 판정된 종목을 템플릿 상관 순으로 n개까지 (same_type=True). 모자라도 채우지 않는다.
+    never_empty=True (수익률 순위용): 한 종목도 없는 형은 순위를 매길 수 없으므로, 기준에 못 미쳤지만
+    가장 닮은 형이 이 형인 종목 → 추세와 상관없이 템플릿 상관이 높은 종목 순으로 n개를 채운다 (same_type=False)."""
     n = n or PORTFOLIO.size
-    C = centroids()
     out = {}
-    for key, c in C.items():
-        cz = (c - c.mean()) / c.std()
-        rows = [{"code": code, "score": shape_score(cd["line"]["z"], cz)["shape"],
-                 "same_type": cd["shape"]["key"] == key} for code, cd in cands.items()]
-        rows.sort(key=lambda r: (r["same_type"], r["score"]), reverse=True)
-        out[key] = rows[:n]
+    for s in SHAPES:
+        rows = [{"code": code, "score": cd["shape"]["fit"], "same_type": True}
+                for code, cd in cands.items() if cd["shape"]["key"] == s.key]
+        rows.sort(key=lambda r: r["score"], reverse=True)
+        if not rows and never_empty:
+            T = _TEMPLATES[s.key]
+            rest = [{"code": code, "score": max(float(T @ cd["line"]["z"] / len(T)), 0.0) * 100, "same_type": False,
+                     "_near": cd["shape"]["key"] == NONE and cd["shape"]["best"] == s.key} for code, cd in cands.items()]
+            rest.sort(key=lambda r: (r["_near"], r["score"]), reverse=True)
+            rows = [{k: v for k, v in r.items() if k != "_near"} for r in rest]
+        out[s.key] = rows[:n]
     return out
 
 
@@ -381,7 +419,7 @@ def character_ranking(prices: dict[str, pd.DataFrame], codes, asof: pd.Timestamp
     cands, _ = candidate_lines(prices, [c for c in codes if start in prices[c].index], start)
     days = cal[cal >= start]                                       # start ~ asof (hold+1일)
     out = []
-    for key, rows in type_portfolios(cands, cfg.size).items():
+    for key, rows in type_portfolios(cands, cfg.size, never_empty=True).items():
         hold, rel = [], []
         for r in rows:
             px = prices[r["code"]]["close"].reindex(days).ffill()

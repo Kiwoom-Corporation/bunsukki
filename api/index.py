@@ -6,7 +6,7 @@
   GET  /api/analyses/{id}          분석 결과 (id 또는 시연 계좌 키: namu / shinhan / hana)
   POST /api/analyze                거래원장 엑셀 업로드 → 분석 → {id, result}
   GET  /api/ranking                오늘(전날 기준) 캐릭터 20거래일 수익률 순위
-  GET  /api/characters             캐릭터 10명 설명 + 캐릭터별 포트폴리오 + 순위 (순위 목록에서 캐릭터 눌렀을 때)
+  GET  /api/characters             캐릭터 9명 설명 + 캐릭터별 포트폴리오 + 순위 (순위 목록에서 캐릭터 눌렀을 때)
 
 로컬 실행:  uvicorn api.index:app --reload --port 8000   (SUPABASE_URL 이 없으면 PC 파일로 동작)
 """
