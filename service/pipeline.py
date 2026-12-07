@@ -22,6 +22,7 @@ import chart_match as cm
 from habit_analysis import (HABITS, SETTINGS, add_indicators, analyze, build_frames, habit_events,
                             habit_performance, normalize_trades, prepare_ledger, read_ledger, round_trips_fifo, trips_to_frame)
 
+from .chart_comment import fill_comments
 from .store import Store, normalize_name
 
 H = SETTINGS.perf.horizon            # 20거래일
@@ -185,6 +186,9 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
                            "candle": case_chart(h["id"], prices[code], frames[code], mine[-1])})
         items.append({**h, "title": TITLES[h["id"]], "level": "경향" if weak else "습관",
                       "perf": perf_out, "stocks": stocks, "insights": insights(h, perf_out, stocks)})
+
+    # '차트 분석' 카드: 사례 차트 자체를 두세 줄로 (CHART_LLM_URL 이 있으면 로컬 LLM, 없으면 규칙 문장)
+    fill_comments({"items": items})
 
     tf = trips_to_frame(round_trips_fifo(trades)[0])
     return {"weak": weak, "items": items, "horizon": H,

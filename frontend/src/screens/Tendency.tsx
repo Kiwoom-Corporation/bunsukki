@@ -130,7 +130,14 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
           </svg>
           차트 분석
         </h4>
-        {/* 차트 분석 문구는 따로 채울 자리 */}
+        {s?.comment?.lines?.length ? (
+          <>
+            {s.comment.lines.map((x, i) => <p key={i}>{x}</p>)}
+            <small>{s.name} 차트만 보고 {s.comment.by === "llm" ? "AI가 쓴" : "정리한"} 설명이에요 · 투자 권유가 아니에요</small>
+          </>
+        ) : (
+          <p className="empty">이 사례는 차트 설명이 아직 없어요</p>
+        )}
       </div>
       <Note />
     </div>

@@ -16,6 +16,8 @@ export interface TendencyStock {
   marks: string[]; // 이 패턴으로 매매한 날
   // 가장 최근 사례 봉 차트 (앞 30 ~ 뒤 10거래일, 신고가는 직전 60거래일까지) + 조건의 근거
   candle?: CaseChart;
+  // '차트 분석' 카드: 이 사례 차트 자체를 두세 줄로 (by = llm: 로컬 LLM / rule: 규칙 문장)
+  comment?: { lines: string[]; by: "llm" | "rule"; model?: string; key?: string } | null;
 }
 
 // service/pipeline.py case_chart. 인덱스는 모두 차트 안 위치. (예전 결과에는 marks 이후 항목이 없을 수 있다)

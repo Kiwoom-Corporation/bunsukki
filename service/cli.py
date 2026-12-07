@@ -4,6 +4,8 @@
     python -m service.cli snapshot            코스피200 스냅샷 계산·저장
     python -m service.cli samples             시연용 원장 3개 분석·저장 (snapshot 먼저)
     python -m service.cli analyze 원장.xlsx    원장 하나 분석 → 결과 JSON 경로 출력
+    python -m service.cli comments [--force]  시연 계좌의 '차트 분석' 문구를 로컬 LLM으로 채워 저장
+                                              (CHART_LLM_URL 없으면 Ollama http://localhost:11434/v1)
     python -m service.cli status              Supabase 데이터 날짜 확인 + PC(git) 시세와 비교
     python -m service.cli pull                Supabase 시세 → PC data/prices, data/prices_raw (git을 Supabase와 같게)
     python -m service.cli trim 2026-12-03     이 날짜 뒤 시세 줄을 Supabase와 PC 양쪽에서 지움 (장중에 받은 날 정리)
@@ -14,6 +16,7 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
+from .chart_comment import carry_comments, fill_comments, llm_config
 from .pipeline import analyze_ledger, build_snapshot
 from .store import SAMPLES, LocalStore, SupabaseStore, get_store
 
@@ -33,12 +36,16 @@ def main(argv):
             t = time.time()
             res = analyze_ledger(store.ledger(key), store, snap, broker=s["broker"], label=s["label"],
                                  masked=s["masked"])
+            old = store.get_analysis(key)                # 같은 사례면 PC에서 만든 LLM 문장을 지키기
+            kept = carry_comments(res["habits"], (old or {}).get("result", {}).get("habits"))
             store.save_analysis({"sample_key": key, "broker": s["broker"], "label": s["label"],
                                  "asof": res["asof"], "result": res})
             hero, hb = res["hero"]["type"], res["habits"]
             print(f"{s['broker']}: {hero['character']}({hero['name']}, {hero['share']}%) · 순위 {hero['rank']}위 · "
                   f"{'경향' if hb['weak'] else '습관'} {', '.join(i['name'] for i in hb['items']) or '없음'} · "
-                  f"{time.time() - t:.1f}s")
+                  f"{time.time() - t:.1f}s" + (f" · LLM 문장 {kept}개 유지" if kept else ""))
+    elif cmd == "comments":
+        comments(store, force="--force" in argv)
     elif cmd == "analyze":
         res = analyze_ledger(open(argv[1], "rb").read(), store)
         out = argv[1] + ".result.json"
@@ -54,6 +61,27 @@ def main(argv):
         sync(store, LocalStore(), pull=cmd == "pull")
     else:
         sys.exit(__doc__)
+
+
+def comments(store, force: bool = False):
+    """시연 계좌 결과의 경향마다·종목마다 '차트 분석' 문구를 로컬 LLM으로 만든다 (이미 같은 사례 문장이 있으면 건너뜀)"""
+    import os
+    import urllib.request
+    os.environ.setdefault("CHART_LLM_URL", "http://localhost:11434/v1")
+    cfg = llm_config()
+    try:
+        urllib.request.urlopen(cfg["url"] + "/models", timeout=5).read()
+    except Exception as e:
+        sys.exit(f"로컬 LLM에 연결하지 못했어요 ({cfg['url']}): {e}\n"
+                 f"  Ollama를 켜고 모델을 받아 두세요:  ollama pull {cfg['model']}")
+    print(f"모델 {cfg['model']} @ {cfg['url']}")
+    rows = store.sample_analyses()
+    if not rows:
+        sys.exit("시연 계좌 결과가 없어요. python -m service.cli samples 먼저")
+    for row in rows:
+        print(f"[{row.get('broker') or row['sample_key']}]")
+        fill_comments(row["result"]["habits"], cfg, budget=0, force=force, log=print)
+        store.save_analysis({k: row[k] for k in ("sample_key", "broker", "label", "asof", "result") if k in row})
 
 
 def sync(sb: SupabaseStore, local: LocalStore, pull: bool):

@@ -141,6 +141,9 @@ img { display: block; }
 .analysis { background: #eceef1; min-height: 120px; }
 .analysis h4 { display: flex; align-items: center; gap: 6px; font-size: 15px; margin: 0 0 10px; }
 .analysis ul { margin: 0; padding-left: 22px; font-size: 14px; line-height: 1.7; color: #333; }
+.analysis p { margin: 0 0 6px; font-size: 14px; line-height: 1.7; color: #333; word-break: keep-all; }
+.analysis p.empty { color: #8b95a1; }
+.analysis small { display: block; margin-top: 8px; font-size: 11px; color: #8b95a1; }
 .sticky-cta { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 440px; padding: 12px 18px 20px; background: linear-gradient(180deg, rgba(242, 244, 246, 0), #f2f4f6 30%); z-index: 6; }
 
 /* ── 영웅 확인 ── */
