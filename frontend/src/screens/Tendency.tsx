@@ -36,7 +36,6 @@ export default function Tendency({ data, onBack, onNext }: { data: AnalysisResul
           )
         }
       />
-      {items.length > 1 && <p className="swipe-hint">← 밀어서 다음 경향 보기</p>}
       <div className="page-strip" ref={strip} onScroll={onScroll}>
         {items.length === 0 ? (
           <div className="page">

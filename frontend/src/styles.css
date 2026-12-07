@@ -115,7 +115,6 @@ img { display: block; }
 .pager { display: inline-flex; gap: 4px; background: #fff; border-radius: 22px; padding: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .06); }
 .pager button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: none; font-size: 15px; color: #4e5968; }
 .pager button.on { background: #eceef1; font-weight: 700; color: var(--text); }
-.swipe-hint { text-align: right; font-size: 11px; color: #6b7684; margin: 2px 22px 0; }
 .page-strip { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .page-strip::-webkit-scrollbar { display: none; }
 .page { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; padding: 0 18px; }
