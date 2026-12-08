@@ -33,6 +33,7 @@ body {
   overflow-wrap: anywhere;     /* 한 낱말이 줄보다 길 때만 중간에서 끊는다 */
 }
 button { font-family: inherit; cursor: pointer; color: inherit; letter-spacing: inherit; }
+input, select, textarea { font-family: inherit; letter-spacing: inherit; }
 button:disabled { cursor: default; }
 img { display: block; }
 
@@ -138,7 +139,7 @@ img { display: block; }
 .bubbles { position: relative; height: 190px; margin: 6px 24px 0; }
 .bubble { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .bubble img { width: 68%; height: 68%; object-fit: contain; }
-.brand { font-size: 40px; font-weight: 800; margin: 26px 0 22px; letter-spacing: -1px; line-height: 48px; color: var(--ink); }
+.brand { font-size: 40px; font-weight: 800; margin: 26px 0 22px; letter-spacing: -.8px; line-height: 48px; color: var(--ink); }
 .brand-sub { font-size: 16px; line-height: 19px; color: var(--ink); margin: 0 0 22px; }
 .landing .link { margin-top: 10px; font-size: 16px; }
 .landing-foot { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
@@ -294,7 +295,7 @@ img { display: block; }
 .stock-list .few { margin: 0 0 14px; }
 .stock-list .who b { display: flex; align-items: center; gap: 6px; }
 .stock-list .who b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.new-badge { flex: none; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: 0; color: #5f6a1c; background: var(--green);
+.new-badge { flex: none; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; color: #5f6a1c; background: var(--green);
              border-radius: 5px; padding: 3px 5px; }
 /* 종목 상세 시트 */
 .stock-sheet { padding: 0 20px calc(20px + env(safe-area-inset-bottom)); max-height: 94vh; overflow-y: auto; }
