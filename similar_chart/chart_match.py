@@ -374,14 +374,14 @@ def analyze_user(trades: pd.DataFrame, prices: dict[str, pd.DataFrame], candidat
 
 # ════════════════════════════════════════════════════════════════════
 # 5-2. 캐릭터 포트폴리오 · 수익률 순위
-#    캐릭터 포트폴리오 = 지금 그 형으로 판정된 코스피200 종목 중 템플릿과 상관이 높은 3종목 (같은 비중).
-#    순위 = 20거래일 전에 그 시점 선으로 포트폴리오를 짜서 오늘(기준일)까지 들고 있었을 때의 수익률.
+#    캐릭터 포트폴리오(종목 구성) = 지금 그 형으로 판정된 코스피200 종목 전부, 템플릿과 상관이 높은 순.
+#    순위 = 20거래일 전에 그 시점 선으로 그 형이던 종목 전부를 같은 비중으로 사서 오늘(기준일)까지 들고 있었을 때의 수익률.
 #    ※ '지금' 포트폴리오의 지난 20일 수익률로 순위를 매기면 안 된다. 지금 선 자체가 지난 20일 움직임이라
 #      급등형(여포)이 항상 1등, 급락형(장비)이 항상 꼴찌가 되는 '답을 보고 푼 문제'가 된다.
 # ════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class PortfolioConfig:
-    size: int = 3               # 캐릭터 포트폴리오 종목 수
+    size: int = 3               # 그 형이 한 종목도 없던 날, 수익률 계산에 대신 쓰는 종목 수
     hold: int = 20              # 수익률 순위: 지난 20거래일
 
 
@@ -410,7 +410,7 @@ def type_portfolios(cands: dict, n: int | None = None, never_empty: bool = False
 
 def character_ranking(prices: dict[str, pd.DataFrame], codes, asof: pd.Timestamp,
                       cfg: PortfolioConfig | None = None) -> list[dict]:
-    """반환: 수익률 높은 순 [{key, ret, start, end, holdings:[{code, score, ret}]}]"""
+    """반환: 수익률 높은 순 [{key, ret, start, end, holdings:[{code, score, ret}]}]. holdings = 그날 그 형이던 종목 전부 (유사도순)"""
     cfg = cfg or PORTFOLIO
     codes = [c for c in codes if c in prices and asof in prices[c].index]
     cal = max((prices[c].index for c in codes), key=len)          # 거래일 달력
@@ -419,7 +419,12 @@ def character_ranking(prices: dict[str, pd.DataFrame], codes, asof: pd.Timestamp
     cands, _ = candidate_lines(prices, [c for c in codes if start in prices[c].index], start)
     days = cal[cal >= start]                                       # start ~ asof (hold+1일)
     out = []
-    for key, rows in type_portfolios(cands, cfg.size, never_empty=True).items():
+    # 영웅 수익률 = 20거래일 전에 그 형으로 판정된 종목 '전부'를 같은 비중으로 산 결과.
+    #   그날 그 형이 한 종목도 없으면 순위를 매길 수 없으니, 가장 닮은 cfg.size 종목으로 대신한다 (same_type=False).
+    full = type_portfolios(cands, len(cands) or 1)
+    fallback = type_portfolios(cands, cfg.size, never_empty=True)
+    for key in fallback:
+        rows = full[key] or fallback[key]
         hold, rel = [], []
         for r in rows:
             px = prices[r["code"]]["close"].reindex(days).ffill()

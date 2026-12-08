@@ -86,7 +86,7 @@ export interface RankingRow extends ShapeRef {
   end: string;
   dates: string[];
   series: number[]; // 누적 수익률 %
-  holdings: { code: string; name: string; ret: number }[];
+  holdings: { code: string; name: string; ret: number }[]; // 20거래일 전에 그 형이던 종목 전부 (유사도순)
 }
 
 export interface HeroType extends ShapeRef {

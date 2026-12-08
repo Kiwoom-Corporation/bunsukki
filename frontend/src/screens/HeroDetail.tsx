@@ -58,8 +58,9 @@ export default function HeroDetail({ view, onBack, onAll, fav, onFav }: {
             <div className="axis-row"><span>{mine.dates[0]}</span><span>{mine.dates[mine.dates.length - 1]}</span></div>
             <ul className="bullets">
               <li>
-                {md(mine.start)}에 {t.character} 모양이던 3종목({mine.holdings.map((x) => x.name).join(", ")})을
-                그날 같은 비중으로 샀다면
+                {md(mine.start)}에 {t.character} 모양이던 {mine.holdings.length}종목(
+                {mine.holdings.slice(0, 3).map((x) => x.name).join(", ")}
+                {mine.holdings.length > 3 ? ` 외 ${mine.holdings.length - 3}종목` : ""})을 그날 같은 비중으로 샀다면
               </li>
             </ul>
           </div>
