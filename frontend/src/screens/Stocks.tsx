@@ -6,12 +6,13 @@ import type { ChangesResponse, HeroView, PortfolioStock, StockDetail } from "../
 
 // Figma 'Re-design · Bad Move 컬러' · 영웅 상세 · 종목 구성 (영웅 상세 → '전체 보기')
 //   전체: 지금 차트가 이 영웅 모양으로 판정된(유사도 70 이상) 종목 전부, 유사도순. 종목을 누르면 종목 상세 시트
-//   종목 구성 변경 내역: 매일 스냅샷의 종목 구성을 전날과 비교해 편입(+)·제외(−)를 달마다 보여 준다
+//   종목 구성 변경 내역: 매일 스냅샷의 종목 구성을 전날과 비교한 편입(+)·제외(−). ‹ 날짜 ▾ › 로 바뀐 날을 하루씩 본다
 export default function Stocks({ view, onBack }: { view: HeroView; onBack: () => void }) {
   const asof = view.portfolio[0]?.dates.slice(-1)[0] ?? "";
   const [res, setRes] = useState<ChangesResponse | null>(null);
   const [failed, setFailed] = useState(false);
-  const [month, setMonth] = useState("");   // YYYY-MM
+  const [day, setDay] = useState(0);        // 변경 내역에서 보고 있는 날 (0 = 가장 최근에 바뀐 날)
+  const [all, setAll] = useState(false);    // 전체 보기 (처음에는 유사도 상위 10종목)
   const [picked, setPicked] = useState<PortfolioStock | null>(null);   // 누른 종목 → 종목 상세 시트
 
   useEffect(() => {
@@ -22,7 +23,7 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
       .then((r) => {
         if (!live) return;
         setRes(r);
-        setMonth((r.changes[0]?.date ?? r.asof ?? "").slice(0, 7));
+        setDay(0);
       })
       .catch(() => live && setFailed(true));
     return () => { live = false; };
@@ -31,14 +32,9 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
   const changes = res?.changes ?? [];
   // 오늘(가장 최근 스냅샷) 새로 들어온 종목 → NEW
   const fresh = new Set(changes[0] && changes[0].date === res?.asof ? changes[0].added.map((x) => x.code) : []);
-  const newest = (res?.asof ?? changes[0]?.date ?? "").slice(0, 7);
-  const oldest = (changes[changes.length - 1]?.date ?? newest).slice(0, 7);
-  const shift = (d: number) => {
-    const [y, m] = month.split("-").map(Number);
-    const t = new Date(y, m - 1 + d, 1);
-    setMonth(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`);
-  };
-  const shown = changes.filter((c) => c.date.startsWith(month));
+  const cur = changes[Math.min(day, changes.length - 1)];
+  const TOP = 10;
+  const list = all ? view.portfolio : view.portfolio.slice(0, TOP);
 
   return (
     <section className="screen detail">
@@ -46,7 +42,7 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
               title={<>종목 구성 <Help text={`${asof ? `${asof} 기준, ` : ""}최근 20거래일 차트가 ${view.character} 모양과 닮은 코스피200 종목 중 유사도 70 이상을 모두 보여 줘요. 종목을 누르면 1년 종가를 볼 수 있어요.`} /></>} />
       <div className="title-row"><b>전체</b><small>유사도순</small></div>
       <div className="list-card stock-list">
-        {view.portfolio.map((p) => (
+        {list.map((p) => (
           <button className="srow" key={p.code} onClick={() => setPicked(p)}>
             <span className="rk">{p.rank}</span>
             <StockLogo name={p.name} code={p.code} size={40} />
@@ -58,6 +54,9 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
           </button>
         ))}
         <FewStocks character={view.character} n={view.portfolio.length} />
+        {view.portfolio.length > TOP && (
+          <button className="btn" onClick={() => setAll(!all)}>{all ? "접기" : `전체 보기 (${view.portfolio.length}종목)`}</button>
+        )}
       </div>
 
       <h3 className="chg-title">종목 구성 변경 내역</h3>
@@ -66,29 +65,26 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
           <p className="mp-empty">변경 내역을 불러오지 못했어요</p>
         ) : !res ? (
           <p className="mp-empty">변경 내역을 불러오고 있어요</p>
-        ) : !month ? (
-          <p className="mp-empty">아직 변경 내역이 없어요</p>
+        ) : !cur ? (
+          <p className="mp-empty">아직 바뀐 적이 없어요. 매일 장 마감 뒤 전날과 비교해 쌓여요</p>
         ) : (
           <>
+            {/* ‹ 날짜 ▾ › : 종목 구성이 바뀐 날만 하루씩 넘긴다. 날짜를 누르면 바로 고를 수 있다 */}
             <div className="chg-nav">
-              <button className="prev" onClick={() => shift(-1)} disabled={month <= oldest} aria-label="이전 달"><Chevron /></button>
-              <b>{Number(month.slice(5))}월</b>
-              <button onClick={() => shift(1)} disabled={month >= newest} aria-label="다음 달"><Chevron /></button>
+              <button className="prev" onClick={() => setDay(day + 1)} disabled={day >= changes.length - 1} aria-label="이전 날"><Chevron /></button>
+              <label className="chg-date">
+                <b>{cur.date.replaceAll("-", ".")}</b>
+                <i aria-hidden />
+                <select value={day} onChange={(e) => setDay(Number(e.target.value))} aria-label="날짜 고르기">
+                  {changes.map((c, i) => <option key={c.date} value={i}>{c.date.replaceAll("-", ".")}</option>)}
+                </select>
+              </label>
+              <button onClick={() => setDay(day - 1)} disabled={day <= 0} aria-label="다음 날"><Chevron /></button>
             </div>
-            {shown.length === 0 && (
-              <p className="mp-empty">
-                {changes.length ? "이 달에는 종목 구성이 바뀌지 않았어요" : "아직 바뀐 적이 없어요. 매일 장 마감 뒤 전날과 비교해 쌓여요"}
-              </p>
-            )}
-            {shown.map((c) => (
-              <div key={c.date} className="chg">
-                <time dateTime={c.date}>{c.date.replaceAll("-", ".")}</time>
-                <ul>
-                  {c.added.map((x) => <li key={`+${x.code}`} className="in"><i aria-label="편입" role="img" />{x.name}</li>)}
-                  {c.removed.map((x) => <li key={`-${x.code}`} className="out"><i aria-label="제외" role="img" />{x.name}</li>)}
-                </ul>
-              </div>
-            ))}
+            <ul>
+              {cur.added.map((x) => <li key={`+${x.code}`} className="in"><i aria-label="편입" role="img" />{x.name}</li>)}
+              {cur.removed.map((x) => <li key={`-${x.code}`} className="out"><i aria-label="제외" role="img" />{x.name}</li>)}
+            </ul>
           </>
         )}
       </div>

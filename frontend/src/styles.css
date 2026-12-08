@@ -319,8 +319,12 @@ img { display: block; }
 /* 종목 구성 변경 내역 */
 .chg-title { margin: 24px 0 12px; font-size: 20px; font-weight: 700; color: var(--ink); }
 .chg { display: flex; flex-direction: column; gap: 15px; }
-.chg-nav { display: flex; align-items: center; gap: 15px; }
-.chg-nav b { font-size: 20px; font-weight: 700; color: #000; font-variant-numeric: tabular-nums; }
+.chg-nav { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 4px; }
+.chg-nav b { font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.chg-date { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.chg-date i { width: 0; height: 0; border: 5px solid transparent; border-top: 6px solid var(--muted); border-bottom: 0; }
+.chg-date select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.stock-list > .btn { margin: 14px 0 16px; }
 .chg-nav button { border: 0; background: none; padding: 8px; margin: -8px; display: inline-flex; color: var(--ink); }
 .chg-nav button svg { width: 6px; height: 12px; }
 .chg-nav button.prev svg { transform: rotate(180deg); }

@@ -11,13 +11,16 @@ export default function Accounts({ accounts, onBack, onAdd, onReanalyze, onRemov
   onReanalyze: (id: string) => void;
   onRemove: (id: string) => void;
 }) {
+  // 키움증권 계좌가 항상 맨 앞 (나머지는 연결한 순서 그대로)
+  const ordered = [...accounts].sort((a, b) =>
+    Number(b.result.account.broker.includes("키움")) - Number(a.result.account.broker.includes("키움")));
   const [asking, setAsking] = useState("");   // 삭제를 한 번 더 확인 중인 계좌 id
 
   return (
     <section className="screen detail">
       <TopBar title="계좌 관리" onBack={onBack} />
       <p className="ac-count">연결된 계좌 {accounts.length}개</p>
-      {accounts.map((a) => {
+      {ordered.map((a) => {
         const acc = a.result.account;
         const fixed = acc.broker.includes("키움");
         return (

@@ -21,7 +21,12 @@ export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick,
   const [sheet, setSheet] = useState(false);
   const reports = [...accounts].sort((a, b) => b.result.asof.localeCompare(a.result.asof));
   const shown = reports.slice(0, 3);
-  const favHeroes = favs.map((k) => heroes.find((h) => h.key === k)).filter((h): h is RankingRow => !!h);
+  // 즐겨찾기한 영웅은 가나다순
+  const favHeroes = favs.map((k) => heroes.find((h) => h.key === k)).filter((h): h is RankingRow => !!h)
+    .sort((a, b) => a.character.localeCompare(b.character, "ko"));
+  // 계좌 관리: 키움증권 계좌가 항상 맨 앞
+  const ordered = [...accounts].sort((a, b) =>
+    Number(b.result.account.broker.includes("키움")) - Number(a.result.account.broker.includes("키움")));
 
   return (
     <section className="screen ranking mypage">
@@ -36,7 +41,7 @@ export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick,
           </div>
           {accounts.length > 0 ? (
             <div className="brokers">
-              {accounts.map((a) => (
+              {ordered.map((a) => (
                 <BrokerLogo key={a.id} broker={a.result.account.broker} />
               ))}
             </div>
