@@ -34,7 +34,7 @@ export function ShapeLine({ shapeKey, height = 110, width = 300, strokeWidth = 2
   if (!v) return null;
   return (
     <svg viewBox={`0 0 ${width} ${height}`} width="100%" aria-hidden style={{ display: "block" }}>
-      <path d={shapePath(v, width, height, 12, Math.max(8, height * 0.16))} fill="none" stroke="#3182f6"
+      <path d={shapePath(v, width, height, 12, Math.max(8, height * 0.16))} fill="none" stroke="#302746"
             strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

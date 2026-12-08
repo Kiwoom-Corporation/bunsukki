@@ -4,14 +4,14 @@ import type { CaseChart } from "../types";
 // 이동평균선 색 (설명 카드와 같이 쓴다): 5일 주황, 20일 보라, 그 밖(60일 등) 초록
 export const LINE_COLORS: Record<string, string> = { "5일선": "#ff9500", "20일선": "#8b5cf6" };
 export const lineColor = (label: string) => LINE_COLORS[label] ?? "#00a86b";
-// 하이라이트는 노란색 하나로: 구간(span)은 옅게, 조건이 생긴 날(trigger)은 진하게
-export const HILITE = "#ffd54a";
+// 하이라이트는 분홍색 하나로: 구간(span)은 옅게, 조건이 생긴 날(trigger)은 진하게
+export const HILITE = "#c18ea1";
 export const SPAN_OPACITY = 0.22;
 export const TRIG_OPACITY = 0.6;
-export const HLINE_COLOR = "#191f28";
-export const hlineColor = (muted?: boolean) => (muted ? "#adb5bd" : HLINE_COLOR);
+export const HLINE_COLOR = "#261e31";
+export const hlineColor = (muted?: boolean) => (muted ? "#8f8a86" : HLINE_COLOR);
 
-// 차트를 누른 자리: 진한 노란 띠(trigger) · 옅은 노란 띠(span) · 그 밖(chart)
+// 차트를 누른 자리: 진한 분홍 띠(trigger) · 옅은 분홍 띠(span) · 그 밖(chart)
 export type Region = "trigger" | "span" | "chart";
 
 const VISIBLE = 40;      // 한 화면에 보이는 봉 수 (나머지는 옆으로 스크롤)
@@ -246,7 +246,7 @@ export default function CandleChart({ data, side, height = 210, active, onTap, o
   const labelX = Math.max(60, tx > curLeft && tx < edge ? tx - step * 1.5 : edge);
 
   // 누른 영역 테두리 (카드가 어디를 말하는지 보이게)
-  const ring = { fill: "none", stroke: "#f5b800", strokeWidth: 1.5 };
+  const ring = { fill: "none", stroke: "#302746", strokeWidth: 1.5 };
 
   return (
     <div className="candle-chart" style={{ height }} onContextMenu={(e) => e.preventDefault()}>
@@ -257,7 +257,7 @@ export default function CandleChart({ data, side, height = 210, active, onTap, o
             <clipPath id={clipId}><rect x={0} y={top} width={W} height={bandH} /></clipPath>
           </defs>
           {yt.map((v) => (
-            <line key={v} x1={0} x2={W} y1={Y(v)} y2={Y(v)} stroke="#f2f4f6" strokeWidth="1" />
+            <line key={v} x1={0} x2={W} y1={Y(v)} y2={Y(v)} stroke="#ece8dd" strokeWidth="1" />
           ))}
           {data.span && (
             <rect x={X(data.span.from) - step / 2} y={top} width={step * (data.span.to - data.span.from + 1)} height={bandH}
@@ -301,7 +301,7 @@ export default function CandleChart({ data, side, height = 210, active, onTap, o
             </g>
           ))}
           {press != null && (
-            <line x1={X(press)} x2={X(press)} y1={top} y2={plotB + 2} stroke="#191f28" strokeWidth="1" strokeDasharray="2 2" opacity=".55" />
+            <line x1={X(press)} x2={X(press)} y1={top} y2={plotB + 2} stroke="#261e31" strokeWidth="1" strokeDasharray="2 2" opacity=".55" />
           )}
           {marks.map((m, k) => {
             const col = m.side === "buy" ? "#f04452" : "#3182f6";
@@ -316,7 +316,7 @@ export default function CandleChart({ data, side, height = 210, active, onTap, o
           })}
           {months.map((m) => (
             <g key={m.i}>
-              <line x1={X(m.i) - step / 2} x2={X(m.i) - step / 2} y1={plotB} y2={plotB + 3} stroke="#d1d6db" />
+              <line x1={X(m.i) - step / 2} x2={X(m.i) - step / 2} y1={plotB} y2={plotB + 3} stroke="#dcd7cd" />
               <text x={X(m.i) - step / 2 + 2} y={height - 2} className="axis">{m.label}</text>
             </g>
           ))}

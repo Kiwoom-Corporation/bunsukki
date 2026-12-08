@@ -23,6 +23,32 @@ export function StockLogo({ name, code, size = 37 }: { name: string; code: strin
   );
 }
 
+// 증권사 로고. 찾는 순서: public/brokers/<slug>.png (증권사 전용 로고를 넣으면 이것부터) → public/logos/<종목코드>.png
+//   (이미 있는 코스피200 로고: 증권사 또는 같은 금융그룹) → 증권사 이름 첫 글자 동그라미
+const BROKERS: [RegExp, string, string][] = [
+  [/키움/, "kiwoom", "039490"],
+  [/신한/, "shinhan", "055550"],
+  [/하나/, "hana", "086790"],
+  [/나무|NH|엔에이치/i, "nh", "005940"],
+  [/삼성/, "samsung", "016360"],
+  [/미래에셋/, "mirae", "006800"],
+  [/한국투자|한투/, "kis", "071050"],
+];
+export function BrokerLogo({ broker, size = 40 }: { broker: string; size?: number }) {
+  const hit = BROKERS.find(([re]) => re.test(broker));
+  const srcs = hit ? [`/brokers/${hit[1]}.png`, `/logos/${hit[2]}.png`] : [];
+  const [i, setI] = useState(0);
+  useEffect(() => setI(0), [broker]);
+  if (i < srcs.length) {
+    return (
+      <span className="logo img" style={{ width: size, height: size }} title={broker}>
+        <img src={srcs[i]} alt={broker} width={size} height={size} onError={() => setI(i + 1)} />
+      </span>
+    );
+  }
+  return <span className="broker" style={{ width: size, height: size }} title={broker}>{broker.slice(0, 1) || "?"}</span>;
+}
+
 export function Avatar({ character, size = 40 }: { character: string; size?: number }) {
   const h = hero(character);
   return (
@@ -41,9 +67,23 @@ export function FewStocks({ character, n }: { character: string; n: number }) {
 export function BackIcon() {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden>
-      <path d="M15 5l-7 7 7 7" fill="none" stroke="#191f28" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M15 5l-7 7 7 7" fill="none" stroke="#261e31" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
+}
+
+// 오른쪽 꺾쇠 (전체 보기 › · 마이페이지 ›)
+export function Chevron() {
+  return (
+    <svg viewBox="0 0 6 10" width="6" height="10" aria-hidden>
+      <path d="M1 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+// 제목 옆 물음표 (누르거나 올리면 설명)
+export function Help({ text }: { text: string }) {
+  return <i className="help" title={text} aria-label={text} role="img">?</i>;
 }
 
 export function TopBar({ title, onBack, right }: { title?: string; onBack?: () => void; right?: ReactNode }) {
@@ -98,8 +138,8 @@ export function HomeHeader({ tab, onTab, onAlarm, unread = 0 }: {
         <button className={tab === "home" ? "on" : ""} onClick={() => onTab("home")} aria-current={tab === "home"}>홈</button>
         <button className={tab === "my" ? "on" : ""} onClick={() => onTab("my")} aria-current={tab === "my"}>마이페이지</button>
       </nav>
-      <button className="round-btn bell" onClick={onAlarm} aria-label={unread ? `알림 ${unread}개 안 읽음` : "알림"}>
-        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="#191f28" strokeWidth="1.8"
+      <button className="bell" onClick={onAlarm} aria-label={unread ? `알림 ${unread}개 안 읽음` : "알림"}>
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden fill="none" stroke="#261e31" strokeWidth="1.8"
              strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
           <path d="M10 20.5a2 2 0 0 0 4 0" />

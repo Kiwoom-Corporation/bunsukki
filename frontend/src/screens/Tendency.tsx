@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CandleChart, { HILITE, SPAN_OPACITY, TRIG_OPACITY, lineColor, trimCase, type Region } from "../components/CandleChart";
 import LineChart from "../components/LineChart";
-import { Note, TopBar } from "../components/bits";
+import { BackIcon, Note } from "../components/bits";
 import { dot, ratio, short, upDown, won } from "../format";
 import type { AnalysisResult, CaseChart, Tendency as T } from "../types";
 
-// Figma 최종 · 경향 (기능 1 습관 분석 결과). 가로로 넘기는 1~3페이지.
+// Figma 'Re-design · Bad Move 컬러' · 경향 (기능 1 습관 분석 결과). 가로로 넘기는 1~3페이지.
+//   위쪽: ‹ 1 / 3 › 와 진행 막대. 첫 페이지의 ‹ 는 계좌 선택으로 돌아간다.
 export default function Tendency({ data, onBack, onNext }: { data: AnalysisResult; onBack: () => void; onNext: () => void }) {
   const items = data.habits.items;
   const [page, setPage] = useState(0);
@@ -22,25 +23,28 @@ export default function Tendency({ data, onBack, onNext }: { data: AnalysisResul
 
   return (
     <section className="screen tendency">
-      <TopBar
-        onBack={onBack}
-        right={
-          items.length > 1 && (
-            <span className="pager">
-              {items.map((_, i) => (
-                <button key={i} className={i === page ? "on" : ""} onClick={() => go(i)}>
-                  {i + 1}
-                </button>
-              ))}
-            </span>
-          )
-        }
-      />
+      <header className="t-top">
+        <div className="t-nav">
+          <button onClick={page > 0 ? () => go(page - 1) : onBack} aria-label={page > 0 ? "이전 경향" : "뒤로"}>
+            <BackIcon />
+          </button>
+          <b>{items.length ? `${page + 1} / ${items.length}` : ""}</b>
+          <button className="next" onClick={page < items.length - 1 ? () => go(page + 1) : onNext}
+                  aria-label={page < items.length - 1 ? "다음 경향" : "내 영웅 확인하기"}>
+            <BackIcon />
+          </button>
+        </div>
+        {items.length > 1 && (
+          <div className="segs" aria-hidden>
+            {items.map((_, i) => <i key={i} className={i <= page ? "on" : ""} />)}
+          </div>
+        )}
+      </header>
       <div className="page-strip" ref={strip} onScroll={onScroll}>
         {items.length === 0 ? (
           <div className="page">
             <div className="t-head">
-              <h1>아직 뚜렷한<br />경향이 없어요</h1>
+              <h1><span className="hl">아직 뚜렷한</span><br />경향이 없어요</h1>
               <p className="t-cond">매매가 더 쌓이면 습관이 보이기 시작해요</p>
             </div>
           </div>
@@ -73,11 +77,11 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
   const change = cc ? cc.c[cc.c.length - 1] / cc.c[0] - 1 : s?.change ?? null;
   // 누른 영역에 보여 줄 게 있을 때만 카드를 연다 (같은 영역을 다시 누르면 닫힘)
   const tap = (r: Region) => setInfo((v) => (v === r || (r === "chart" && !cc?.lines?.length) ? null : r));
-  const tapHint = cc && (cc.span || cc.trigger >= 0 ? "노란 영역을 누르면 설명, " : cc.lines?.length ? "차트를 누르면 설명, " : "");
+  const tapHint = cc && (cc.span || cc.trigger >= 0 ? "분홍 영역을 누르면 설명, " : cc.lines?.length ? "차트를 누르면 설명, " : "");
   return (
     <div className="page">
       <div className="t-head">
-        <h1>{t.title}</h1>
+        <h1><span className="hl">{t.title}</span></h1>
         <h2>{t.level === "습관" ? "습관이 있어요" : "경향이 보여요"}</h2>
         <p className="t-cond">{t.desc}</p>
       </div>
@@ -123,12 +127,7 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
       <Perf t={t} horizon={horizon} />
 
       <div className="card analysis">
-        <h4>
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
-            <path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z" fill="none" stroke="#191f28" strokeWidth="1.8" strokeLinejoin="round" />
-          </svg>
-          차트 분석
-        </h4>
+        <h4>{s?.comment?.by === "llm" ? "AI 차트 분석" : "차트 분석"}</h4>
         {s?.comment?.lines?.length ? (
           <>
             {s.comment.lines.map((x, i) => <p key={i}>{x}</p>)}
@@ -177,6 +176,15 @@ function CaseInfo({ c, kind, onClose }: { c: CaseChart; kind: Region; onClose: (
 
 // 가운데가 0: 플러스는 오른쪽 빨강, 마이너스는 왼쪽 파랑 (Figma 경향 화면)
 function Bar({ v, max }: { v: number | null | undefined; max: number }) {
+  return (
+    <div className="track-row">
+      <Track v={v} max={max} />
+      <span className={upDown(v)}>{ratio(v)}</span>
+    </div>
+  );
+}
+
+function Track({ v, max }: { v: number | null | undefined; max: number }) {
   const w = v == null ? 0 : Math.min(50, (Math.abs(v) / max) * 50);
   const color = v != null && v >= 0 ? "var(--up)" : "var(--down)";
   return (
@@ -195,8 +203,7 @@ function Perf({ t, horizon }: { t: T; horizon: number }) {
         <small>조건에 걸린 날 팔았을 때와 비교</small>
         <h3>버틴 쪽이 <b className={upDown(d)}>{ratio(d)}</b> {d >= 0 ? "더 나았어요" : "손해였어요"}</h3>
         <div className="perf-row">
-          <span>버틴 결과 <em>{p.n_habit}건 · 평균 {Math.round(p.days ?? 0)}거래일</em></span>
-          <span className={upDown(d)}>{ratio(d)}</span>
+          <span>버틴 결과</span><em>{p.n_habit}건 · 평균 {Math.round(p.days ?? 0)}거래일</em>
         </div>
         <Bar v={d} max={Math.max(0.02, Math.abs(d))} />
       </div>
@@ -211,17 +218,15 @@ function Perf({ t, horizon }: { t: T; horizon: number }) {
     <div className="card perf">
       <small>{verb} {horizon}거래일 후 {t.side === "buy" ? "수익률" : "주가 변화"}</small>
       <h3>
-        전체 {t.side === "buy" ? "수익률" : "매도"}보다 <b className={upDown(diff)}>{diff > 0 ? "+" : ""}{(diff * 100).toFixed(1)}%p</b>{" "}
+        이 패턴 {t.side === "buy" ? "수익률이 전체 수익률" : "이후 주가가 전체 매도"}보다 <b className={upDown(diff)}>{diff > 0 ? "+" : ""}{(diff * 100).toFixed(1)}%p</b>{" "}
         {diff >= 0 ? "높아요" : "낮아요"}
       </h3>
       <div className="perf-row">
-        <span>이 패턴 {t.side === "buy" ? "수익률" : "이후"} <em>{p.n_habit}건 / {won(p.amt_habit ?? 0)}</em></span>
-        <span className={upDown(a)}>{ratio(a)}</span>
+        <span>이 패턴</span><em>{p.n_habit}건 / {won(p.amt_habit ?? 0)}</em>
       </div>
       <Bar v={a} max={max} />
       <div className="perf-row">
-        <span>전체 {t.side === "buy" ? "수익률" : "이후"} <em>{p.n_all}건 / {won(p.amt_all ?? 0)}</em></span>
-        <span className={upDown(b)}>{ratio(b)}</span>
+        <span>전체</span><em>{p.n_all}건 / {won(p.amt_all ?? 0)}</em>
       </div>
       <Bar v={b} max={max} />
     </div>

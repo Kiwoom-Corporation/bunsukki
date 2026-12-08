@@ -1,11 +1,12 @@
+import { useState } from "react";
 import LineChart from "../components/LineChart";
-import { FewStocks, Note, StockLogo, TopBar } from "../components/bits";
-import { hero } from "../heroes";
-import { pct, upDown, won } from "../format";
+import { FewStocks, Help, Note, StockLogo, TopBar } from "../components/bits";
+import { pct, won } from "../format";
 import type { HeroView } from "../types";
-import { SHAPE_LINES, ShapeLine, shapeLabel } from "../shapes";
+import { HeroFace } from "./Hero";
 
-// 영웅 확인 → '자세히 보기': 이 유형의 모양 · 영웅 수익률 · 종목 유사도 TOP 3
+// Figma 'Re-design · Bad Move 컬러' · 영웅 상세 (영웅 확인 · 다른 영웅 → '자세히 보기')
+//   영웅 카드 · 영웅 수익률 · 종목 유사도 TOP 3. 오른쪽 위 별 = 즐겨찾기
 export default function HeroDetail({ view, onBack, fav, onFav }: {
   view: HeroView;
   onBack: () => void;
@@ -13,45 +14,46 @@ export default function HeroDetail({ view, onBack, fav, onFav }: {
   onFav: () => void;
 }) {
   const t = view;
-  const h = hero(t.character);
   const mine = view.ranking.find((r) => r.key === t.key);
   const up = (mine?.ret ?? 0) >= 0;
+  const [coach, setCoach] = useState(true);
   // 영웅 수익률은 20거래일 전(start)에 고른 종목, 종목 TOP 3 는 기준일(asof)에 고른 종목이라 서로 다르다 → 날짜를 꼭 붙인다
   const md = (s?: string) => (s ? s.slice(5).replace("-", ".") : "");
   const asof = md(mine?.end) || view.portfolio[0]?.dates.slice(-1)[0] || "";
 
   return (
-    <section className="screen match detail">
-      <TopBar title="이 유형과 맞는 종목" onBack={onBack} />
-      <div className="wrap">
-        <div className="tiles">
-          <div className="tile" style={{ background: h.tile }}>
-            <span className="lb">{h.instinct || t.name}</span>
-            <span className="nm">
-              {t.character}
-              <button className={`fav ${fav ? "on" : ""}`} aria-pressed={fav} aria-label="즐겨찾기"
-                      onClick={onFav}>
-                <svg viewBox="0 0 24 24" aria-hidden>
-                  <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
-                </svg>
-              </button>
-            </span>
-            <img src={h.img} alt={t.character} />
-          </div>
-          <div className="tile stat">
-            <div><span className="lb">20거래일 수익률 순위</span><b>{mine?.rank ?? "-"}위</b></div>
-            <div><span className="lb">20거래일 수익률</span><b className={upDown(mine?.ret)}>{pct(mine?.ret, 2, false)}</b></div>
-          </div>
-        </div>
+    <section className="screen detail">
+      <TopBar title="영웅 상세" onBack={onBack}
+              right={
+                <span className="fav-wrap">
+                  <button className={`fav ${fav ? "on" : ""}`} aria-pressed={fav} aria-label="즐겨찾기" onClick={onFav}>
+                    <svg viewBox="0 0 24 24" aria-hidden>
+                      <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
+                    </svg>
+                  </button>
+                  {coach && !fav && (
+                    <button className="coach right" onClick={() => setCoach(false)}>
+                      <b>관심 있는 영웅을 저장해 보세요!</b>
+                      <small>순위 변동과 수익률 소식을 알려드려요.</small>
+                    </button>
+                  )}
+                </span>
+              } />
 
-        <ShapeBox shapeKey={t.key} name={t.name} />
+      {t.title != null && t.quote != null && (
+        <div className="sec"><HeroFace t={{ title: t.title, character: t.character, quote: t.quote }} /></div>
+      )}
 
-        {mine && (
+      {mine && (
+        <div className="sec">
+          <h3 className="sec-title">
+            영웅 수익률 <Help text={`${md(mine.start)}에 ${t.character} 모양이던 종목을 같은 비중으로 샀을 때의 20거래일 수익률이에요`} />
+            <small>20거래일 기준</small>
+          </h3>
           <div className="card">
-            <div className="hd"><b>영웅 수익률</b><small>20거래일 기준</small></div>
             <div className={`big ${up ? "up" : "down"}`}>{pct(mine.ret)}</div>
-            <LineChart values={mine.series} height={70} zero endDot={false} stroke={up ? "#c2453f" : "#2f6fd6"}
-                       fill={up ? "rgba(225,110,100,.20)" : "rgba(49,130,246,.16)"} />
+            <LineChart values={mine.series} height={70} zero endDot={false} stroke={up ? "#f04452" : "#3182f6"}
+                       fill={up ? "rgba(240,68,82,.16)" : "rgba(49,130,246,.16)"} />
             <div className="axis-row"><span>{mine.dates[0]}</span><span>{mine.dates[mine.dates.length - 1]}</span></div>
             <ul className="bullets">
               <li>
@@ -60,36 +62,33 @@ export default function HeroDetail({ view, onBack, fav, onFav }: {
               </li>
             </ul>
           </div>
-        )}
+        </div>
+      )}
 
-        <div className="card sim3">
-          <div className="hd"><b>종목 유사도 TOP 3</b><small>{asof} 기준</small></div>
-          <p className="sub">지금 차트가 {t.character} 모양과 가장 닮은 종목</p>
+      <div className="sec">
+        <h3 className="sec-title">
+          종목 유사도 TOP 3 <Help text={`지금 차트가 ${t.character} 모양과 가장 닮은 종목이에요`} />
+          <small>{asof} 기준</small>
+        </h3>
+        <div className="card top3">
           {view.portfolio.slice(0, 3).map((p) => (
             <div className="it" key={p.code}>
-              <span className="rk">{p.rank}</span>
-              <StockLogo name={p.name} code={p.code} size={40} />
-              <span className="who"><b>{p.name}</b><small>{won(p.close)}</small></span>
-              <span className="spark">
-                <LineChart values={p.closes} height={34} endDot={false} stroke="#3d6fb6" fill="rgba(61,111,182,.14)" />
-              </span>
+              <div className="row">
+                <span className="rk">{p.rank}</span>
+                <StockLogo name={p.name} code={p.code} size={40} />
+                <span className="nm">{p.name}</span>
+                <span className="px">{won(p.close)}</span>
+              </div>
+              <div className="mini">
+                <LineChart values={p.closes} height={40} stroke="#c18ea1" fill="rgba(225,204,213,.75)" />
+                <div className="axis-row"><span>{p.dates[0]}</span><span>{p.dates[p.dates.length - 1]}</span></div>
+              </div>
             </div>
           ))}
           <FewStocks character={t.character} n={view.portfolio.length} />
         </div>
-        <Note />
       </div>
+      <Note />
     </section>
-  );
-}
-
-// 이 유형의 대표 모양 (파란 테두리 상자)
-function ShapeBox({ shapeKey, name }: { shapeKey: string; name: string }) {
-  if (!SHAPE_LINES[shapeKey]) return null;
-  return (
-    <div className="shape-box">
-      <ShapeLine shapeKey={shapeKey} />
-      <p>{shapeLabel(name)}</p>
-    </div>
   );
 }

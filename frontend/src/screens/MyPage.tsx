@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
-import { Avatar, HomeHeader, StarIcon } from "../components/bits";
+import { Avatar, BrokerLogo, Chevron, HomeHeader, StarIcon } from "../components/bits";
 import { ShapeLine, shapeLabel } from "../shapes";
 import type { Account, RankingRow } from "../types";
 
-// 마이페이지: 지난 분석 리포트 · 즐겨찾기한 영웅 (+ 영웅 추가하기 시트)
-export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick, onFav, onAlarm, onTab }: {
+// Figma 'Re-design · Bad Move 컬러' · 마이페이지: 계좌 관리 · 지난 분석 리포트 · 즐겨찾기한 영웅 (+ 영웅 추가하기 시트)
+export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick, onFav, onAdd, onAlarm, onTab }: {
   accounts: Account[];
   heroes: RankingRow[]; // 영웅 9명 (형 key · 이름 · 캐릭터)
   favs: string[];
   unread: number;
-  onOpen: (id: string) => void; // 리포트 → 그 계좌의 영웅 확인
+  onOpen: (id: string) => void; // 리포트 → 그 계좌의 분석 리포트 (경향 → 영웅 확인)
   onPick: (key: string) => void; // 즐겨찾기 카드 → 그 캐릭터
   onFav: (key: string) => void;
+  onAdd: () => void; // 계좌 추가 → 계좌 선택
   onAlarm: () => void;
   onTab: (t: "home" | "my") => void;
 }) {
@@ -25,42 +26,71 @@ export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick,
     <section className="screen ranking mypage">
       <HomeHeader tab="my" onTab={onTab} onAlarm={onAlarm} unread={unread} />
 
-      <div className="mp-card">
-        <div className="mp-hd">
-          <b>지난 분석 리포트</b>
-          {reports.length > 3 && (
-            <button className="more" onClick={() => setAll(!all)}>{all ? "접기" : "전체 보기"} ›</button>
+      <div className="sec">
+        <h3 className="sec-title">계좌 관리</h3>
+        <div className="card">
+          <div className="mp-hd">
+            <span>연결된 계좌 {accounts.length}개</span>
+            <button className="more" onClick={onAdd}>계좌 추가 <Chevron /></button>
+          </div>
+          {accounts.length > 0 ? (
+            <div className="brokers">
+              {accounts.map((a) => (
+                <BrokerLogo key={a.id} broker={a.result.account.broker} />
+              ))}
+            </div>
+          ) : (
+            <p className="mp-empty">아직 연결한 계좌가 없어요</p>
           )}
         </div>
-        {shown.map((a, i) => {
-          const t = a.result.hero.type;
-          const acc = a.result.account;
-          return (
-            <button key={a.id} className="rp" onClick={() => onOpen(a.id)}>
-              <Avatar character={t.character} size={40} />
-              <span className="tx">
-                <b>{t.character}형{i === 0 && <em>최신</em>}</b>
-                <small>{a.result.asof.replaceAll("-", ".")} · {acc.broker} · {acc.label}{acc.masked ? `(${acc.masked})` : ""}</small>
-              </span>
-              <span className="chev" aria-hidden>›</span>
-            </button>
-          );
-        })}
-        {!reports.length && <p className="mp-empty">아직 분석한 계좌가 없어요</p>}
       </div>
 
-      <div className="mp-card">
-        <div className="mp-hd"><b>즐겨찾기한 영웅 <span className="cnt">{favHeroes.length}</span></b></div>
-        {favHeroes.length > 0 ? (
-          <div className="hero-grid">
-            {favHeroes.map((h) => (
-              <HeroTile key={h.key} h={h} on onClick={() => onPick(h.key)} onStar={() => onFav(h.key)} />
-            ))}
+      <div className="sec">
+        <h3 className="sec-title">지난 분석 리포트</h3>
+        <div className="card">
+          <div className="mp-hd">
+            <span>리포트 {reports.length}개</span>
+            {reports.length > 3 && (
+              <button className="more" onClick={() => setAll(!all)}>{all ? "접기" : "전체 보기"} <Chevron /></button>
+            )}
           </div>
-        ) : (
-          <p className="mp-empty">별을 눌러 관심 있는 영웅을 모아 보세요</p>
-        )}
-        <button className="add-hero" onClick={() => setSheet(true)}>＋ 영웅 추가하기</button>
+          {shown.map((a) => {
+            const t = a.result.hero.type;
+            const acc = a.result.account;
+            return (
+              <button key={a.id} className="rp" onClick={() => onOpen(a.id)}>
+                <BrokerLogo broker={acc.broker} />
+                <span className="tx">
+                  <b>{acc.broker} · {acc.label}{acc.masked ? `(${acc.masked})` : ""}</b>
+                  <small>{a.result.asof.replaceAll("-", ".")} · {t.character}</small>
+                </span>
+                <span className="chev" aria-hidden><Chevron /></span>
+              </button>
+            );
+          })}
+          {!reports.length && <p className="mp-empty">아직 분석한 계좌가 없어요</p>}
+        </div>
+      </div>
+
+      <div className="sec">
+        <h3 className="sec-title">즐겨찾기한 영웅 <span className="cnt">{favHeroes.length}</span></h3>
+        <div className="card">
+          {favHeroes.length > 0 ? (
+            <div className="hero-grid">
+              {favHeroes.map((h) => (
+                <HeroTile key={h.key} h={h} on onClick={() => onPick(h.key)} onStar={() => onFav(h.key)} />
+              ))}
+            </div>
+          ) : (
+            <p className="mp-empty">별을 눌러 관심 있는 영웅을 모아 보세요</p>
+          )}
+          <button className="btn" onClick={() => setSheet(true)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden>
+              <path d="M9 3v12M3 9h12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+            영웅 추가하기
+          </button>
+        </div>
       </div>
 
       {sheet && <AddSheet heroes={heroes} favs={favs} onFav={onFav} onClose={() => setSheet(false)} />}
@@ -68,7 +98,7 @@ export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick,
   );
 }
 
-// 영웅 카드: 대표 모양 선 · 별 · 캐릭터 · 모양 이름. 즐겨찾기면 파란 테두리.
+// 영웅 카드: 캐릭터 · 모양 이름 · 별 · 대표 모양 선. 즐겨찾기면 분홍 테두리.
 function HeroTile({ h, on, onClick, onStar }: { h: RankingRow; on: boolean; onClick: () => void; onStar: () => void }) {
   return (
     <div className={`hero-tile ${on ? "on" : ""}`} role="button" tabIndex={0} onClick={onClick}
@@ -77,9 +107,9 @@ function HeroTile({ h, on, onClick, onStar }: { h: RankingRow; on: boolean; onCl
               onClick={(e) => { e.stopPropagation(); onStar(); }}>
         <StarIcon on={on} />
       </button>
-      <ShapeLine shapeKey={h.key} width={160} height={52} strokeWidth={2} />
-      <span className="who"><Avatar character={h.character} size={24} /><b>{h.character}형</b></span>
+      <span className="who"><Avatar character={h.character} size={24} /><b>{h.character}</b></span>
       <small>{shapeLabel(h.name)}</small>
+      <ShapeLine shapeKey={h.key} width={160} height={46} strokeWidth={2} />
     </div>
   );
 }

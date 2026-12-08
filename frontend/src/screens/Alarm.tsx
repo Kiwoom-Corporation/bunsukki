@@ -24,7 +24,7 @@ export default function Alarm({ notices, read, onRead, onReadAll, onOpen, onBack
         <div className="al-card">
           {xs.map((n) => (
             <button key={n.id} className="al-it" onClick={() => { onRead(n.id); onOpen(n); }}>
-              <Avatar character={n.character} size={38} />
+              <Avatar character={n.character} size={40} />
               <span className="tx">
                 <b>{n.title}{!read.has(n.id) && <i className="new" aria-label="안 읽음" />}</b>
                 <small>{n.body}</small>
@@ -39,7 +39,7 @@ export default function Alarm({ notices, read, onRead, onReadAll, onOpen, onBack
   return (
     <section className="screen alarm">
       <TopBar title="알림" onBack={onBack}
-              right={<button className="text-btn blue" onClick={onReadAll} disabled={!unread.length}>모두 읽기</button>} />
+              right={<button className="text-btn" onClick={onReadAll} disabled={!unread.length}>모두 읽기</button>} />
       <div className="al-chips">
         <button className={only ? "" : "on"} onClick={() => setOnly(false)}>전체</button>
         <button className={only ? "on" : ""} onClick={() => setOnly(true)}>안 읽음 {unread.length}</button>

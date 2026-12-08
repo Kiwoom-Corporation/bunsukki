@@ -1,8 +1,7 @@
-import { Avatar, FewStocks, StockLogo, TopBar } from "../components/bits";
+import { Note, TopBar } from "../components/bits";
 import { SHAPE_LINES, shapeLabel, shapePath } from "../shapes";
-import { FlipCard } from "./Hero";
+import { FlipCard, HeroSections } from "./Hero";
 import { hero } from "../heroes";
-import { pct, upDown } from "../format";
 import type { CharacterInfo, PortfolioStock, RankingRow } from "../types";
 
 // 전체 영웅 순위에서 다른 캐릭터를 눌렀을 때: 그 캐릭터 카드 (영웅 확인 화면과 같은 모양, 계좌 정보 없음)
@@ -14,41 +13,14 @@ export default function Character({ info, portfolio, ranking, onBack, onMore }: 
   onBack: () => void;
   onMore: () => void;
 }) {
-  const r = ranking.find((x) => x.key === info.key);
-
   return (
-    <section className="screen hero-screen character">
-      <TopBar onBack={onBack} />
+    <section className="screen hero-screen detail character">
+      <TopBar title="영웅" onBack={onBack} />
       <FlipCard t={info} back={(ink) => <ShapeEvidence info={info} ink={ink} />} />
-
-      <div className="body" style={{ marginTop: 28 }}>
-        {r && (
-          <div className="box">
-            <h3>지난 20거래일 수익률</h3>
-            <div className="rt-row">
-              <span className="n">{r.rank}</span>
-              <Avatar character={r.character} />
-              <span className="who"><b>{r.character}</b><small>전체 영웅 {ranking.length}명 중 {r.rank}위</small></span>
-              <span className={`r ${upDown(r.ret)}`}>{pct(r.ret)}</span>
-            </div>
-          </div>
-        )}
-
-        <div className="box">
-          <h3>이 유형이 투자한 TOP3 종목</h3>
-          <div>
-            {portfolio.slice(0, 3).map((p) => (
-              <div className="stock" key={p.code}>
-                <span className="rk">{p.rank}</span>
-                <StockLogo name={p.name} code={p.code} />
-                <span className="nm">{p.name}</span>
-              </div>
-            ))}
-            <FewStocks character={info.character} n={portfolio.length} />
-          </div>
-          <button className="btn" onClick={onMore}>더 보기</button>
-        </div>
-      </div>
+      <div style={{ height: 28 }} />
+      <HeroSections character={info.character} row={ranking.find((x) => x.key === info.key)} total={ranking.length}
+                    portfolio={portfolio} onMore={onMore} />
+      <Note />
     </section>
   );
 }

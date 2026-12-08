@@ -9,13 +9,12 @@ import Connect, { type Source } from "./screens/Connect";
 import Hero from "./screens/Hero";
 import HeroDetail from "./screens/HeroDetail";
 import Landing from "./screens/Landing";
-import MatchStocks from "./screens/MatchStocks";
 import MyPage from "./screens/MyPage";
 import Ranking from "./screens/Ranking";
 import Tendency from "./screens/Tendency";
 import type { Account, CharactersResponse, HeroView } from "./types";
 
-// 화면 흐름 (Figma 최종): 랜딩 → 연결 → 분석 중 → 완료 → 경향 → 영웅 확인 → 자세히 보기(HeroDetail) / 순위·홈
+// 화면 흐름 (Figma Re-design · Bad Move 컬러): 랜딩 → 계좌 선택 시트(connect) → 분석 중 → 완료 → 경향 → 영웅 확인 → 자세히 보기(HeroDetail) / 순위·홈
 //   홈(ranking) ↔ 마이페이지(mypage) 탭, 두 화면 오른쪽 위 종 → 알림(alarm)
 type Screen =
   | "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "match" | "ranking"
@@ -48,6 +47,7 @@ export default function App() {
   const [charKey, setCharKey] = useState("");
   const abort = useRef<AbortController | null>(null);
   const [back, setBack] = useState<Screen>("ranking");      // 캐릭터 카드에서 돌아갈 화면
+  const [reportBack, setReportBack] = useState<Screen>("connect"); // 경향(리포트)에서 뒤로: 방금 분석했으면 계좌 선택, 지난 리포트면 마이페이지
   const [alarmBack, setAlarmBack] = useState<Screen>("ranking"); // 알림에서 돌아갈 화면 (홈 · 마이페이지)
   const [favPick, setFavPick] = useState<string[] | null>(loadFavs);   // null = 아직 고른 적 없음 → 내 영웅들
   const [read, setRead] = useState<Set<string>>(() => new Set(loadRead()));
@@ -86,6 +86,7 @@ export default function App() {
   const start = async (src: Source) => {
     setError("");
     setFinished(false);
+    setReportBack("connect");
     setScreen("analyzing");
     const ctl = new AbortController();
     abort.current = ctl;
@@ -172,17 +173,20 @@ export default function App() {
 
   return (
     <main className="phone">
-      {screen === "landing" && <Landing onStart={() => setScreen("connect")} />}
-      {screen === "connect" && <Connect onPick={start} error={error} />}
+      {screen === "landing" && <Landing onStart={() => setScreen("connect")} onMyPage={() => setScreen("mypage")} />}
+      {screen === "connect" && (
+        <Connect onPick={start} error={error} onClose={() => setScreen(accounts.length ? "ranking" : "landing")} />
+      )}
       {screen === "analyzing" && (
         <Analyzing done={finished} onCancel={() => { abort.current?.abort(); setScreen("connect"); }} />
       )}
       {screen === "done" && <Done />}
       {screen === "tendency" && cur && (
-        <Tendency data={cur.result} onBack={() => setScreen("connect")} onNext={() => setScreen("hero")} />
+        <Tendency data={cur.result} onBack={() => setScreen(reportBack)} onNext={() => setScreen("hero")} />
       )}
       {screen === "hero" && cur && (
-        <Hero data={cur.result} onExit={() => setScreen("ranking")} onMore={() => setScreen("match")}
+        <Hero data={cur.result} fav={favs.includes(cur.result.hero.type.key)} onFav={() => toggleFav(cur.result.hero.type.key)}
+              onExit={() => setScreen("ranking")} onMore={() => setScreen("match")}
               onRanking={() => setScreen("ranking")} />
       )}
       {screen === "match" && curView && (
@@ -193,7 +197,10 @@ export default function App() {
         <Character info={charInfo} portfolio={charView.portfolio} ranking={charView.ranking}
                    onBack={() => setScreen(back)} onMore={() => setScreen("charMatch")} />
       )}
-      {screen === "charMatch" && charView && <MatchStocks view={charView} onBack={() => setScreen("character")} />}
+      {screen === "charMatch" && charView && (
+        <HeroDetail view={charView} onBack={() => setScreen("character")}
+                    fav={favs.includes(charView.key)} onFav={() => toggleFav(charView.key)} />
+      )}
       {screen === "ranking" && (
         <Ranking accounts={accounts} ranking={ranking} asof={rankingAsof}
                  onOpen={(id) => { setCurrent(id); setScreen("hero"); }}
@@ -203,8 +210,8 @@ export default function App() {
       )}
       {screen === "mypage" && (
         <MyPage accounts={accounts} heroes={ranking} favs={favs} unread={unread}
-                onOpen={(id) => { setCurrent(id); setScreen("hero"); }}
-                onPick={pickCharacter} onFav={toggleFav} onAlarm={openAlarm} onTab={tab} />
+                onOpen={(id) => { setCurrent(id); setReportBack("mypage"); setScreen("tendency"); }}
+                onPick={pickCharacter} onFav={toggleFav} onAdd={() => setScreen("connect")} onAlarm={openAlarm} onTab={tab} />
       )}
       {screen === "alarm" && (
         <Alarm notices={notices} read={read} onRead={(id) => markRead([id])}

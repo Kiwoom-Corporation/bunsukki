@@ -160,6 +160,8 @@ export interface CharactersResponse {
 
 // '이 유형과 맞는 종목' 화면에 필요한 것 (내 영웅이든 다른 캐릭터든)
 export interface HeroView extends ShapeRef {
+  title?: string; // 영웅 카드 문구 (영웅 상세의 카드)
+  quote?: string;
   portfolio: PortfolioStock[];
   ranking: RankingRow[];
 }
