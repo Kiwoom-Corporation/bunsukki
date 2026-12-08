@@ -113,6 +113,9 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
               </div>
             </>
           )}
+          {(t.stock_total ?? 0) > t.stocks.length && (
+            <p className="chips-note">이 패턴으로 {t.side === "buy" ? "매수" : "매도"}한 {t.stock_total}종목 중 건수가 많은 {t.stocks.length}종목</p>
+          )}
           {t.stocks.length > 1 && (
             <div className="chips">
               {t.stocks.map((x, i) => (

@@ -31,6 +31,7 @@ MAX_TENDENCIES = 3
 # 경향 화면 큰 제목 (Figma '경향': "급락하는 중에 매수 / 경향이 보여요")
 # 경향 차트: 모든 경향을 '가장 최근 사례'의 봉(캔들) 차트 한 가지 형식으로 보여 주고,
 #   조건의 근거(전날 봉, 직전 60일 최고가, 이동평균선, 평균단가, 버틴 기간)를 차트 위에 겹쳐 그린다 → case_chart
+CASE_STOCKS = 10                     # 경향마다 사례 차트를 보여 줄 종목 수 (걸린 건수가 많은 순). 전체 종목 수는 stock_total
 CASE_BEFORE, CASE_AFTER = 70, 5      # 사례 앞 12주 남짓 ~ 매매일 뒤 1주(5거래일). 화면이 달력 기준 [매매일 −12주, +1주]로 자른다. 봉 40개씩 보이고 옆으로 스크롤
 
 TITLES = {
@@ -172,7 +173,9 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
 
         cnt = Counter(e["code"] for e in hit)
         stocks = []
-        for code, c in cnt.most_common(3):
+        last = {e["code"]: pd.Timestamp(e["date"]) for e in hit}                  # 종목별 가장 최근 사례일
+        order = sorted(cnt.items(), key=lambda kv: (kv[1], last[kv[0]]), reverse=True)   # 건수 많은 순, 같으면 최근 순
+        for code, c in order[:CASE_STOCKS]:
             px = prices[code]["close"]
             mine = [e for e in hit if e["code"] == code]                       # 날짜순
             days = [pd.Timestamp(e["date"]) for e in mine]
@@ -185,7 +188,7 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
                            "marks": [_d(d) for d in days if d >= win.index[0]],
                            "candle": case_chart(h["id"], prices[code], frames[code], mine[-1])})
         items.append({**h, "title": TITLES[h["id"]], "level": "경향" if weak else "습관",
-                      "perf": perf_out, "stocks": stocks, "insights": insights(h, perf_out, stocks)})
+                      "perf": perf_out, "stocks": stocks, "stock_total": len(cnt), "insights": insights(h, perf_out, stocks)})
 
     # '차트 분석' 카드: 사례 차트 자체를 두세 줄로 (CHART_LLM_URL 이 있으면 로컬 LLM, 없으면 규칙 문장)
     fill_comments({"items": items})

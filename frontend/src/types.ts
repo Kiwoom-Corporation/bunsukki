@@ -64,7 +64,8 @@ export interface Tendency {
   lift: number | null;
   p: number | null;
   perf: TendencyPerf;
-  stocks: TendencyStock[];
+  stocks: TendencyStock[];        // 이 패턴에 걸린 건수가 많은 순, 최대 10종목
+  stock_total?: number;           // 이 패턴에 걸린 종목 수 전체 (예전 결과에는 없음)
   insights: string[];
 }
 
