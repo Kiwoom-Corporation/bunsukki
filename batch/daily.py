@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 
 from habit_analysis import KRX_LOGIN_HELP, download_prices, krx_login_ready, read_ledger  # noqa: E402
 from service.cli import main as service_main  # noqa: E402
-from service.store import SAMPLES, SupabaseStore, normalize_name  # noqa: E402
+from service.store import ASOF_FREEZE, SAMPLES, SupabaseStore, normalize_name  # noqa: E402
 
 DATA_START = "20200801"
 
@@ -90,7 +90,9 @@ def main():
     ap.add_argument("--skip-prices", action="store_true")
     args = ap.parse_args()
     store = SupabaseStore()
-    if not args.skip_prices:
+    if ASOF_FREEZE and not args.skip_prices:
+        print(f"기준일 {ASOF_FREEZE} 고정 → 시세는 새로 받지 않아요 (풀려면 HERO_ASOF_FREEZE 를 빈 값으로)")
+    elif not args.skip_prices:
         if not krx_login_ready():
             sys.exit(KRX_LOGIN_HELP)
         from pykrx import stock

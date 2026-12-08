@@ -25,11 +25,22 @@ def main(argv):
     store = get_store()
     cmd = argv[0] if argv else "samples"
     if cmd == "snapshot":
-        t = time.time()
-        snap = build_snapshot(store, argv[1] if len(argv) > 1 else None)
-        store.save_snapshot(snap)
-        print(f"스냅샷 {snap['asof']} · 후보 {len(snap['candidates'])}종목 · {time.time() - t:.1f}s")
-        print("  순위:", " > ".join(f"{r['character']} {r['ret']:+.2f}%" for r in snap["ranking"]))
+        from .store import ASOF_FREEZE
+        dates, prices = ([argv[1]] if len(argv) > 1 else [None]), None
+        if len(argv) < 2 and ASOF_FREEZE:
+            # 기준일 고정: 그 날과 앞 두 거래일을 같은 기준으로 계산 → 종목 구성 변경 내역이 이틀치(예: 12.02, 12.03) 나온다
+            import pandas as pd
+            codes = store.kospi200()
+            prices = store.prices(codes)
+            cal = max((prices[c].index for c in codes if c in prices), key=len)
+            dates = [d.strftime("%Y-%m-%d") for d in cal[cal <= pd.Timestamp(ASOF_FREEZE)][-3:]]
+        for d in dates:                                   # 오래된 날부터 → 마지막에 저장되는 것이 기준일
+            t = time.time()
+            snap = build_snapshot(store, d, prices=prices)
+            store.save_snapshot(snap)
+            print(f"스냅샷 {snap['asof']} · 후보 {len(snap['candidates'])}종목 · "
+                  f"종목 구성 {sum(len(v) for v in snap['portfolios'].values())}종목 · {time.time() - t:.1f}s")
+            print("  순위:", " > ".join(f"{r['character']} {r['ret']:+.2f}%" for r in snap["ranking"]))
     elif cmd == "samples":
         snap = store.latest_snapshot()
         for key, s in SAMPLES.items():

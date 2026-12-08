@@ -25,6 +25,10 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+# 기준일 고정 (시연용): 이 날짜 뒤의 스냅샷·시세는 쓰지 않는다 → 순위·종목 구성·변경 내역이 모두 이 날 기준에서 멈춘다.
+# 풀려면 환경변수 HERO_ASOF_FREEZE 를 빈 값으로 (Vercel · GitHub Actions 둘 다), 또는 아래 기본값을 "" 로.
+ASOF_FREEZE = os.environ.get("HERO_ASOF_FREEZE", "2026-12-03").strip()
+
 import pandas as pd
 
 from . import ROOT
@@ -123,7 +127,8 @@ class LocalStore(Store):
             json.dumps({"asof": snap["asof"], "portfolios": snap["portfolios"]}, ensure_ascii=False), encoding="utf-8")
 
     def snapshot_portfolios(self, limit=60):
-        files = sorted((self.cache / "portfolios").glob("*.json"), reverse=True)[:limit]
+        files = sorted((self.cache / "portfolios").glob("*.json"), reverse=True)
+        files = [p for p in files if not ASOF_FREEZE or p.stem <= ASOF_FREEZE][:limit]
         rows = [json.loads(p.read_text(encoding="utf-8")) for p in files]
         if not rows:                                   # 이력이 아직 없으면 최신 스냅샷 하나만
             s = self.latest_snapshot()
@@ -260,7 +265,8 @@ class SupabaseStore(Store):
 
     # ── 스냅샷 ──
     def latest_snapshot(self):
-        rows = self._rest("GET", "snapshots", "select=payload&order=asof.desc&limit=1") or []
+        cut = f"&asof=lte.{ASOF_FREEZE}" if ASOF_FREEZE else ""
+        rows = self._rest("GET", "snapshots", f"select=payload&order=asof.desc&limit=1{cut}") or []
         return rows[0]["payload"] if rows else None
 
     def save_snapshot(self, snap):
@@ -269,8 +275,9 @@ class SupabaseStore(Store):
 
     def snapshot_portfolios(self, limit=60):
         # 스냅샷 전체(선 200개)는 크니까 포트폴리오만 골라 받는다
+        cut = f"&asof=lte.{ASOF_FREEZE}" if ASOF_FREEZE else ""
         return self._rest("GET", "snapshots",
-                          f"select=asof,portfolios:payload->portfolios&order=asof.desc&limit={int(limit)}") or []
+                          f"select=asof,portfolios:payload->portfolios&order=asof.desc&limit={int(limit)}{cut}") or []
 
     # ── 원장·분석 ──
     def ledger(self, key):

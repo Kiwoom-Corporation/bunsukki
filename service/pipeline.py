@@ -396,11 +396,13 @@ def analyze_ledger(xlsx: bytes, store: Store, snap: dict | None = None, *, broke
 # ════════════════════════════════════════════════════════════════════
 # 매일: 코스피200 스냅샷
 # ════════════════════════════════════════════════════════════════════
-def build_snapshot(store: Store, asof: str | None = None, top_n: int | None = None) -> dict:
+def build_snapshot(store: Store, asof: str | None = None, top_n: int | None = None, prices: dict | None = None) -> dict:
     """top_n=None: 형마다 그 형으로 판정된(유사도 70 이상) 종목 전부 (종목 구성 화면). 숫자를 주면 위에서 그만큼만."""
+    from .store import ASOF_FREEZE
+    asof = asof or ASOF_FREEZE or None                 # 기준일 고정이면 그 날로 (날짜를 직접 주면 그 날)
     codes = store.kospi200()
     names = store.stock_names()
-    prices = store.prices(codes)
+    prices = prices or store.prices(codes)             # 여러 날을 이어 계산할 때는 받아 둔 시세를 넘겨받는다
     cands, asof_ts = cm.candidate_lines(prices, codes, pd.Timestamp(asof) if asof else None)
     ports = cm.type_portfolios(cands, n=top_n or len(cands))
     ranking = cm.character_ranking(prices, list(cands), asof_ts)

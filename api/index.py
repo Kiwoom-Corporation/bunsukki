@@ -23,7 +23,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from service.pipeline import analyze_ledger, characters_meta  # noqa: E402
-from service.store import SAMPLES, get_store  # noqa: E402
+from service.store import ASOF_FREEZE, SAMPLES, get_store  # noqa: E402
 
 app = FastAPI(title="영웅본색 API", docs_url="/api/docs", openapi_url="/api/openapi.json")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -103,14 +103,15 @@ def characters():
 
 def portfolio_changes(history: list[dict], key: str) -> list[dict]:
     """최신순 [{asof, portfolios}] → 그 형(key) 종목 구성의 날짜별 편입·제외 (바뀐 날만, 최신순).
-    형 기준이 바뀌기 전 스냅샷처럼 그 형이 아예 없던 날과는 비교하지 않는다."""
+    형 기준이 바뀌기 전 스냅샷(형 구성이 지금과 다른 날)과는 비교하지 않는다."""
     out = []
+    scheme = set((history[0].get("portfolios") or {}).keys()) if history else set()   # 지금 쓰는 형 9개의 key
     for cur, prev in zip(history, history[1:]):
         cp, pp = cur.get("portfolios") or {}, prev.get("portfolios") or {}
         if key not in cp or key not in pp:
             continue
-        if len(pp[key]) == 10 and len(cp[key]) > 10:
-            continue          # 전날은 TOP 10 까지만 저장하던 때 → 11번째부터가 전부 '편입'으로 보이지 않게
+        if set(cp.keys()) != scheme or set(pp.keys()) != scheme:
+            continue          # 형 기준이 달랐던 날(예: 12/7 9형 템플릿으로 교체 전)과는 비교하지 않는다. key 이름이 같아도 기준이 다름
         a = {p["code"]: p["name"] for p in cp[key]}
         b = {p["code"]: p["name"] for p in pp[key]}
         added = [{"code": c, "name": n} for c, n in a.items() if c not in b]
@@ -137,7 +138,12 @@ def stock(code: str):
     df = store.prices([code]).get(code)
     if df is None or len(df) < 2:
         raise HTTPException(404, "이 종목의 시세가 아직 없어요")
-    c = df["close"].dropna().tail(250)
+    c = df["close"].dropna()
+    if ASOF_FREEZE:
+        c = c[c.index <= ASOF_FREEZE]                  # 기준일 고정: 그 뒤 시세는 보여 주지 않는다
+    if len(c) < 2:
+        raise HTTPException(404, "이 종목의 시세가 아직 없어요")
+    c = c.tail(250)
     last, prev = float(c.iloc[-1]), float(c.iloc[-2])
     try:
         name = store.stock_names().get(code, code)
