@@ -51,6 +51,7 @@ export default function App() {
   const abort = useRef<AbortController | null>(null);
   const [back, setBack] = useState<Screen>("ranking");      // 캐릭터 카드에서 돌아갈 화면
   const [reportBack, setReportBack] = useState<Screen>("connect"); // 경향(리포트)에서 뒤로: 방금 분석했으면 계좌 선택, 지난 리포트면 마이페이지
+  const [connectBack, setConnectBack] = useState<Screen>("landing"); // 계좌 선택 시트를 닫으면 돌아갈 화면 (시트를 연 화면)
   const [alarmBack, setAlarmBack] = useState<Screen>("ranking"); // 알림에서 돌아갈 화면 (홈 · 마이페이지)
   const [favPick, setFavPick] = useState<string[] | null>(loadFavs);   // null = 아직 고른 적 없음 → 내 영웅들
   const [read, setRead] = useState<Set<string>>(() => new Set(loadRead()));
@@ -167,6 +168,11 @@ export default function App() {
       setScreen("ranking");
     }
   };
+  // 계좌 선택 시트 열기: 연 화면을 기억해 두었다가, 시트 바깥을 눌러 닫으면 그 화면으로 돌아간다 (홈으로 보내지 않음)
+  const openConnect = () => {
+    if (screen === "landing" || screen === "ranking" || screen === "mypage") setConnectBack(screen);
+    setScreen("connect");
+  };
   const tab = (t: "home" | "my") => setScreen(t === "home" ? "ranking" : "mypage");
   const openAlarm = () => {
     setAlarmBack(screen === "mypage" ? "mypage" : "ranking");
@@ -175,9 +181,9 @@ export default function App() {
 
   return (
     <main className="phone">
-      {screen === "landing" && <Landing onStart={() => setScreen("connect")} onMyPage={() => setScreen("mypage")} />}
+      {screen === "landing" && <Landing onStart={openConnect} onMyPage={() => setScreen("mypage")} />}
       {screen === "connect" && (
-        <Connect onPick={start} error={error} onClose={() => setScreen(accounts.length ? "ranking" : "landing")} />
+        <Connect onPick={start} error={error} onClose={() => setScreen(connectBack)} />
       )}
       {screen === "analyzing" && (
         <Analyzing done={finished} onCancel={() => { abort.current?.abort(); setScreen("connect"); }} />
@@ -201,13 +207,13 @@ export default function App() {
         <Ranking accounts={accounts} ranking={ranking} asof={rankingAsof}
                  onOpen={(id) => { setCurrent(id); setScreen("hero"); }}
                  onPick={pickCharacter}
-                 onAdd={() => setScreen("connect")}
+                 onAdd={openConnect}
                  favs={favs} unread={unread} onFav={toggleFav} onAlarm={openAlarm} onTab={tab} />
       )}
       {screen === "mypage" && (
         <MyPage accounts={accounts} heroes={ranking} favs={favs} unread={unread}
                 onOpen={(id) => { setCurrent(id); setReportBack("mypage"); setScreen("tendency"); }}
-                onPick={pickCharacter} onFav={toggleFav} onAdd={() => setScreen("connect")} onAlarm={openAlarm} onTab={tab} />
+                onPick={pickCharacter} onFav={toggleFav} onAdd={openConnect} onAlarm={openAlarm} onTab={tab} />
       )}
       {screen === "alarm" && (
         <Alarm notices={notices} read={read} onRead={(id) => markRead([id])}
