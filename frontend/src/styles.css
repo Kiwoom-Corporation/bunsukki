@@ -66,13 +66,20 @@ img { display: block; }
 .sec-title { display: flex; align-items: center; gap: 6px; margin: 0 0 16px; font-size: 18px; font-weight: 700; line-height: 21px; color: var(--ink); }
 .sec-title .cnt { color: var(--rose); font-weight: 600; font-size: 16px; }
 .sec-title small { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--sub); }
-.help { width: 15px; height: 15px; border-radius: 50%; background: var(--track); color: var(--muted); font-size: 10px; font-weight: 400;
-        display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: help; }
+.help-wrap { position: relative; display: inline-flex; align-items: center; }
+.help { width: 15px; height: 15px; border-radius: 50%; border: 0; padding: 0; background: var(--track); color: var(--muted); font: inherit; font-size: 10px; font-weight: 400;
+        line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; position: relative; }
+.help::after { content: ""; position: absolute; inset: -10px; }   /* 누르는 영역 넓히기 */
+.help[aria-expanded="true"] { background: var(--primary); color: var(--on-primary); }
+.help-pop { position: absolute; z-index: 8; top: calc(100% + 8px); left: -14px; width: 230px; padding: 10px 12px; border-radius: 12px;
+            background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 400; line-height: 1.5; letter-spacing: -.02em;
+            text-align: left; white-space: normal; word-break: keep-all; cursor: pointer; animation: cc-pop .14s ease-out; }
+.help-pop::before { content: ""; position: absolute; top: -4px; left: 17px; width: 9px; height: 9px; background: var(--primary); transform: rotate(45deg); }
 .divider { height: 1px; background: var(--line); border: 0; margin: 0; width: 100%; }
 
 .topbar { height: 58px; display: grid; grid-template-columns: 52px 1fr auto; align-items: center; padding-right: 20px;
           position: sticky; top: 0; background: var(--bg); z-index: 5; }
-.topbar h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); }
+.topbar h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 6px; }
 .icon-btn { width: 44px; height: 44px; margin-left: 8px; border: 0; background: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 .icon-btn:disabled { opacity: .25; }
 .topbar-right { display: inline-flex; align-items: center; }
@@ -278,6 +285,34 @@ img { display: block; }
 .top3 .px { font-size: 15px; font-weight: 700; color: var(--ink); }
 .top3 .mini { margin: 10px 0 0 14px; }
 .few { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.top3 > .btn { margin-top: 20px; }
+.stock-list { padding: 4px 20px; }
+.stock-list .srow { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.stock-list .srow:last-of-type { border-bottom: 0; }
+.stock-list .few { margin: 0 0 14px; }
+.stock-list .who b { display: flex; align-items: center; gap: 6px; }
+.stock-list .who b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.new-badge { flex: none; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: 0; color: #5f6a1c; background: var(--green);
+             border-radius: 5px; padding: 3px 5px; }
+/* 종목 구성 변경 내역 */
+.chg-title { margin: 24px 0 12px; font-size: 20px; font-weight: 700; color: var(--ink); }
+.chg { display: flex; flex-direction: column; gap: 15px; }
+.chg-nav { display: flex; align-items: center; gap: 15px; }
+.chg-nav b { font-size: 20px; font-weight: 700; color: #000; font-variant-numeric: tabular-nums; }
+.chg-nav button { border: 0; background: none; padding: 8px; margin: -8px; display: inline-flex; color: var(--ink); }
+.chg-nav button svg { width: 6px; height: 12px; }
+.chg-nav button.prev svg { transform: rotate(180deg); }
+.chg-nav button:disabled { opacity: .2; }
+.chg time { font-size: 12px; color: #77717c; }
+.chg ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.chg li { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: var(--primary); }
+.chg li i { width: 15px; height: 15px; border-radius: 50%; border: 1px solid; flex: none; position: relative; }
+.chg li i::before, .chg li.in i::after { content: ""; position: absolute; left: 50%; top: 50%; background: currentColor; transform: translate(-50%, -50%); }
+.chg li i::before { width: 7px; height: 1.5px; }
+.chg li.in i::after { width: 1.5px; height: 7px; }
+.chg li.in i { color: #b4bc58; }
+.chg li.out i { color: #9e7484; }
+.chg .mp-empty { margin: 0; }
 
 /* ── 순위/홈 ── */
 .ranking { padding: 0 20px 40px; }

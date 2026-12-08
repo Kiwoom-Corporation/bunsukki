@@ -69,6 +69,7 @@ class Store:
     def kospi200(self) -> list[str]: ...
     def latest_snapshot(self) -> dict | None: ...
     def save_snapshot(self, snap: dict) -> None: ...
+    def snapshot_portfolios(self, limit: int = 60) -> list[dict]: ...   # 최신순 [{asof, portfolios}] (종목 구성 변경 내역)
     def ledger(self, key: str) -> bytes: ...
     def save_analysis(self, row: dict) -> str: ...
     def get_analysis(self, aid: str) -> dict | None: ...
@@ -115,6 +116,19 @@ class LocalStore(Store):
 
     def save_snapshot(self, snap):
         (self.cache / "snapshot.json").write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
+        # 날짜별 포트폴리오만 따로 쌓아 둔다 (종목 구성 변경 내역용)
+        hist = self.cache / "portfolios"
+        hist.mkdir(parents=True, exist_ok=True)
+        (hist / f"{snap['asof']}.json").write_text(
+            json.dumps({"asof": snap["asof"], "portfolios": snap["portfolios"]}, ensure_ascii=False), encoding="utf-8")
+
+    def snapshot_portfolios(self, limit=60):
+        files = sorted((self.cache / "portfolios").glob("*.json"), reverse=True)[:limit]
+        rows = [json.loads(p.read_text(encoding="utf-8")) for p in files]
+        if not rows:                                   # 이력이 아직 없으면 최신 스냅샷 하나만
+            s = self.latest_snapshot()
+            rows = [{"asof": s["asof"], "portfolios": s["portfolios"]}] if s else []
+        return rows
 
     def ledger(self, key):
         return (self.ledger_dir / SAMPLES[key]["file"]).read_bytes()
@@ -252,6 +266,11 @@ class SupabaseStore(Store):
     def save_snapshot(self, snap):
         self._rest("POST", "snapshots", "on_conflict=asof", [{"asof": snap["asof"], "payload": snap}],
                    "resolution=merge-duplicates,return=minimal")
+
+    def snapshot_portfolios(self, limit=60):
+        # 스냅샷 전체(선 200개)는 크니까 포트폴리오만 골라 받는다
+        return self._rest("GET", "snapshots",
+                          f"select=asof,portfolios:payload->portfolios&order=asof.desc&limit={int(limit)}") or []
 
     # ── 원장·분석 ──
     def ledger(self, key):

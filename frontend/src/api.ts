@@ -1,4 +1,4 @@
-import type { AnalysisResult, CharactersResponse, SampleAccount } from "./types";
+import type { AnalysisResult, ChangesResponse, CharactersResponse, SampleAccount } from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "";
 
@@ -20,6 +20,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
   samples: () => call<SampleAccount[]>("/api/samples"),
   characters: () => call<CharactersResponse>("/api/characters"),
+  changes: (key: string) => call<ChangesResponse>(`/api/characters/${encodeURIComponent(key)}/changes`),
   analysis: (id: string, signal?: AbortSignal) =>
     call<{ id: string; result: AnalysisResult }>(`/api/analyses/${encodeURIComponent(id)}`, { signal }),
   upload: (file: File, signal?: AbortSignal) => {

@@ -158,6 +158,18 @@ export interface CharactersResponse {
   ranking: RankingRow[];
 }
 
+// 종목 구성 변경 내역 (GET /api/characters/{key}/changes): 바뀐 날만, 최신순
+export interface PortfolioChange {
+  date: string; // YYYY-MM-DD
+  added: { code: string; name: string }[];
+  removed: { code: string; name: string }[];
+}
+export interface ChangesResponse {
+  key: string;
+  asof: string | null; // 가장 최근 스냅샷 날짜
+  changes: PortfolioChange[];
+}
+
 // '이 유형과 맞는 종목' 화면에 필요한 것 (내 영웅이든 다른 캐릭터든)
 export interface HeroView extends ShapeRef {
   title?: string; // 영웅 카드 문구 (영웅 상세의 카드)

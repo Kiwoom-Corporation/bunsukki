@@ -7,9 +7,10 @@ import { HeroFace } from "./Hero";
 
 // Figma 'Re-design · Bad Move 컬러' · 영웅 상세 (영웅 확인 · 다른 영웅 → '자세히 보기')
 //   영웅 카드 · 영웅 수익률 · 종목 유사도 TOP 3. 오른쪽 위 별 = 즐겨찾기
-export default function HeroDetail({ view, onBack, fav, onFav }: {
+export default function HeroDetail({ view, onBack, onAll, fav, onFav }: {
   view: HeroView;
   onBack: () => void;
+  onAll: () => void;     // 종목 유사도 TOP 3 → 전체 보기 (종목 구성)
   fav: boolean;          // 즐겨찾기한 영웅인지
   onFav: () => void;
 }) {
@@ -48,8 +49,7 @@ export default function HeroDetail({ view, onBack, fav, onFav }: {
       {mine && (
         <div className="sec">
           <h3 className="sec-title">
-            영웅 수익률 <Help text={`${md(mine.start)}에 ${t.character} 모양이던 종목을 같은 비중으로 샀을 때의 20거래일 수익률이에요`} />
-            <small>20거래일 기준</small>
+            영웅 수익률 <Help text={`${md(mine.start)}에 ${t.character} 모양이던 종목을 같은 비중으로 샀을 때의 20거래일 수익률이에요.`} />
           </h3>
           <div className="card">
             <div className={`big ${up ? "up" : "down"}`}>{pct(mine.ret)}</div>
@@ -68,8 +68,7 @@ export default function HeroDetail({ view, onBack, fav, onFav }: {
 
       <div className="sec">
         <h3 className="sec-title">
-          종목 유사도 TOP 3 <Help text={`지금 차트가 ${t.character} 모양과 가장 닮은 종목이에요`} />
-          <small>{asof} 기준</small>
+          종목 유사도 TOP 3 <Help text={`${asof ? `${asof} 기준, ` : ""}최근 20거래일 차트가 ${t.character} 모양과 가장 닮은 종목이에요.`} />
         </h3>
         <div className="card top3">
           {view.portfolio.slice(0, 3).map((p) => (
@@ -87,6 +86,7 @@ export default function HeroDetail({ view, onBack, fav, onFav }: {
             </div>
           ))}
           <FewStocks character={t.character} n={view.portfolio.length} />
+          {view.portfolio.length > 3 && <button className="btn" onClick={onAll}>전체 보기</button>}
         </div>
       </div>
       <Note />

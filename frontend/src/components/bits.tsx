@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hero } from "../heroes";
 
 const LOGO_COLORS = ["#1428a0", "#e4002b", "#005eb8", "#00a651", "#f37321", "#6b3fa0", "#0a7e8c", "#c8102e", "#2d2d2d", "#00704a"];
@@ -83,10 +83,26 @@ export function Chevron() {
 
 // 제목 옆 물음표 (누르거나 올리면 설명)
 export function Help({ text }: { text: string }) {
-  return <i className="help" title={text} aria-label={text} role="img">?</i>;
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", close); window.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <span className="help-wrap" ref={ref}>
+      <button type="button" className="help" aria-label="설명 보기" aria-expanded={open}
+              onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>?</button>
+      {open && <span className="help-pop" role="tooltip" onClick={() => setOpen(false)}>{text}</span>}
+    </span>
+  );
 }
 
-export function TopBar({ title, onBack, right }: { title?: string; onBack?: () => void; right?: ReactNode }) {
+export function TopBar({ title, onBack, right }: { title?: ReactNode; onBack?: () => void; right?: ReactNode }) {
   return (
     <header className="topbar">
       {onBack ? (

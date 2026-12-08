@@ -11,6 +11,7 @@ import HeroDetail from "./screens/HeroDetail";
 import Landing from "./screens/Landing";
 import MyPage from "./screens/MyPage";
 import Ranking from "./screens/Ranking";
+import Stocks from "./screens/Stocks";
 import Tendency from "./screens/Tendency";
 import type { Account, CharactersResponse, HeroView } from "./types";
 
@@ -19,6 +20,7 @@ import type { Account, CharactersResponse, HeroView } from "./types";
 type Screen =
   | "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "match" | "ranking"
   | "mypage" | "alarm"
+  | "stocks" | "charStocks" // 영웅 상세 → 종목 구성 (내 영웅 · 다른 캐릭터)
   | "character" | "charMatch"; // 순위·마이페이지·알림에서 다른 캐릭터를 눌렀을 때
 
 const KEY = "hero-style:accounts";
@@ -105,7 +107,7 @@ export default function App() {
 
   // 전체 영웅 순위에서 캐릭터를 눌렀을 때: 내 영웅이면 그 계좌 화면, 아니면 캐릭터 카드
   const pickCharacter = async (key: string) => {
-    setBack(screen === "character" || screen === "charMatch" ? back : screen);
+    setBack(screen === "character" || screen === "charMatch" || screen === "charStocks" ? back : screen);
     const own = accounts.find((a) => a.result.hero.type.key === key);
     if (own) {
       setCurrent(own.id);
@@ -189,7 +191,7 @@ export default function App() {
               onRanking={() => setScreen("ranking")} />
       )}
       {screen === "match" && curView && (
-        <HeroDetail view={curView} onBack={() => setScreen("hero")}
+        <HeroDetail view={curView} onBack={() => setScreen("hero")} onAll={() => setScreen("stocks")}
                     fav={favs.includes(curView.key)} onFav={() => toggleFav(curView.key)} />
       )}
       {screen === "character" && charInfo && charView && (
@@ -197,9 +199,11 @@ export default function App() {
                    onBack={() => setScreen(back)} onMore={() => setScreen("charMatch")} />
       )}
       {screen === "charMatch" && charView && (
-        <HeroDetail view={charView} onBack={() => setScreen("character")}
+        <HeroDetail view={charView} onBack={() => setScreen("character")} onAll={() => setScreen("charStocks")}
                     fav={favs.includes(charView.key)} onFav={() => toggleFav(charView.key)} />
       )}
+      {screen === "stocks" && curView && <Stocks view={curView} onBack={() => setScreen("match")} />}
+      {screen === "charStocks" && charView && <Stocks view={charView} onBack={() => setScreen("charMatch")} />}
       {screen === "ranking" && (
         <Ranking accounts={accounts} ranking={ranking} asof={rankingAsof}
                  onOpen={(id) => { setCurrent(id); setScreen("hero"); }}

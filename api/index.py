@@ -7,6 +7,7 @@
   POST /api/analyze                거래원장 엑셀 업로드 → 분석 → {id, result}
   GET  /api/ranking                오늘(전날 기준) 캐릭터 20거래일 수익률 순위
   GET  /api/characters             캐릭터 9명 설명 + 캐릭터별 포트폴리오 + 순위 (순위 목록에서 캐릭터 눌렀을 때)
+  GET  /api/characters/{key}/changes   그 캐릭터 종목 구성(유사도 TOP 10)의 날짜별 편입·제외 내역 (종목 구성 화면)
 
 로컬 실행:  uvicorn api.index:app --reload --port 8000   (SUPABASE_URL 이 없으면 PC 파일로 동작)
 """
@@ -29,6 +30,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http
 
 store = get_store()
 _snap = {"t": 0.0, "v": None}
+_hist = {"t": 0.0, "v": None}
 MAX_UPLOAD = 5 * 1024 * 1024
 
 
@@ -96,3 +98,28 @@ def characters():
     snap = snapshot()
     return {"asof": snap["asof"], "characters": characters_meta(), "portfolios": snap["portfolios"],
             "ranking": snap["ranking"]}
+
+
+def portfolio_changes(history: list[dict], key: str) -> list[dict]:
+    """최신순 [{asof, portfolios}] → 그 형(key) 종목 구성의 날짜별 편입·제외 (바뀐 날만, 최신순).
+    형 기준이 바뀌기 전 스냅샷처럼 그 형이 아예 없던 날과는 비교하지 않는다."""
+    out = []
+    for cur, prev in zip(history, history[1:]):
+        cp, pp = cur.get("portfolios") or {}, prev.get("portfolios") or {}
+        if key not in cp or key not in pp:
+            continue
+        a = {p["code"]: p["name"] for p in cp[key]}
+        b = {p["code"]: p["name"] for p in pp[key]}
+        added = [{"code": c, "name": n} for c, n in a.items() if c not in b]
+        removed = [{"code": c, "name": n} for c, n in b.items() if c not in a]
+        if added or removed:
+            out.append({"date": str(cur["asof"])[:10], "added": added, "removed": removed})
+    return out
+
+
+@app.get("/api/characters/{key}/changes")
+def character_changes(key: str):
+    if _hist["v"] is None or time.time() - _hist["t"] > 600:      # 하루 한 번 바뀌므로 10분 캐시
+        _hist["v"], _hist["t"] = store.snapshot_portfolios(), time.time()
+    hist = _hist["v"] or []
+    return {"key": key, "asof": str(hist[0]["asof"])[:10] if hist else None, "changes": portfolio_changes(hist, key)}
