@@ -21,7 +21,8 @@ chart_match.py — 유사 차트 종목 찾기 (기능 2, 한 파일 버전)
      템플릿 = 코스피200 구성종목의 최근 2년 20거래일 선을 추세별로 k-평균으로 묶은 대표 선 9개
      (data/pattern_templates.json ← kospi200_pattern/output/learned_templates.json).
   5) 그 사람의 캐릭터 = 매수들 중 가장 많이 나온 형 (미분류 제외, 동률이면 템플릿에 더 잘 맞은 형).
-  6) 캐릭터 종목 = 지금 차트가 그 형으로 판정된(상관 0.7 이상) 코스피200 종목, 상관 높은 순. 없으면 비워 둔다.
+  6) 캐릭터 종목 = 지금 차트가 그 형으로 판정된 코스피200 종목, 상관 높은 순. 없으면 비워 둔다.
+     코스피200 종목은 편입 0.80 이상 / 퇴출 0.75 이하 (한 번 들어온 종목은 0.75 를 넘는 동안 남는다 → sticky_keys).
   7) 매매별 닮은 종목(유사도 0~100) = 모양 80% + 출렁임 크기 20%
        모양 = (피어슨 상관 + DTW 유사도) / 2   ← DTW: 며칠 밀린 같은 모양도 비슷하다고 봄
        출렁임 크기 = 두 선의 (최고-최저)/평균 비율 중 작은 쪽 ÷ 큰 쪽
@@ -52,7 +53,10 @@ OUT_DIR = HERE / "output"
 class MatchConfig:
     window: int = 20            # 비교 구간: 20거래일 (템플릿 파일의 window 와 같아야 한다)
     sigma: float = 1.0          # 선 다듬기: 가우시안 스무딩 강도 (템플릿 학습 때와 같은 값)
-    min_corr: float = 0.7       # 형 판정: 최고 상관이 이 값 미만이면 미분류
+    min_corr: float = 0.7       # 내 매수 선의 형 판정: 최고 상관이 이 값 미만이면 미분류
+    enter_corr: float = 0.80    # 코스피200 종목 구성: 그 형이 아니던 종목은 상관이 이 값 이상이어야 편입
+    exit_corr: float = 0.75     # 코스피200 종목 구성: 그 형이던 종목은 상관이 이 값 이하로 떨어지면 퇴출
+    sticky_days: int = 60       # 편입·퇴출을 며칠 전부터 이어서 따질지 (거래일). 그 첫날은 편입 기준만 본다
     dtw_band: int = 3           # DTW가 허용하는 최대 날짜 밀림(거래일)
     w_shape: float = 0.8        # 매매별 유사도 = 모양 80% + 출렁임 크기 20%
     top_n: int = 10             # 캐릭터 종목 최대 개수 (화면은 3개)
@@ -255,9 +259,11 @@ def first_buys(trades: pd.DataFrame) -> pd.DataFrame:
 # ════════════════════════════════════════════════════════════════════
 def candidate_lines(prices: dict[str, pd.DataFrame], codes, asof: pd.Timestamp | None = None) -> tuple[dict, pd.Timestamp]:
     """코스피200 종목의 '기준일(전날)까지 20거래일' 선. 기준일 = 후보들 중 가장 최근 거래일.
+    형 키(shape.key)는 편입 0.80 / 퇴출 0.75 기준(sticky_keys)으로 붙인다 (내 매수 선은 classify 의 0.7 그대로).
     기준일 시세가 없는 종목(거래정지·캐시 오래됨)은 뺀다."""
     codes = [c for c in codes if c in prices]
     asof = asof or last_closed_day(prices, codes)
+    keys = sticky_keys(prices, codes, asof)
     out = {}
     for c in codes:
         px = prices[c]
@@ -266,9 +272,33 @@ def candidate_lines(prices: dict[str, pd.DataFrame], codes, asof: pd.Timestamp |
         closes = window_closes(px, px.index.get_loc(asof))
         if closes is not None:
             line = make_line(closes)
-            out[c] = {"line": line, "shape": classify(line), "dates": px.index[px.index.get_loc(asof) - SETTINGS.match.window + 1:
+            out[c] = {"line": line, "shape": {**classify(line), "key": keys.get(c, NONE)}, "dates": px.index[px.index.get_loc(asof) - SETTINGS.match.window + 1:
                                                                           px.index.get_loc(asof) + 1]}
     return out, asof
+
+
+def sticky_keys(prices: dict[str, pd.DataFrame], codes, asof: pd.Timestamp, cfg: MatchConfig | None = None) -> dict[str, str]:
+    """코스피200 종목 구성용 형 판정 (편입·퇴출 기준이 다르다). 반환: {종목코드: 형 키 또는 NONE}
+      · 전날 그 형이 아니던 종목: 가장 닮은 형과의 상관이 enter_corr(0.80) 이상이면 편입
+      · 전날 그 형이던 종목: 가장 닮은 형이 그대로이고 상관이 exit_corr(0.75) 를 넘으면 유지, 이하이면 퇴출
+      · 가장 닮은 형이 바뀌면(추세가 바뀐 경우 포함) 퇴출 — 새 형에는 편입 기준을 넘어야 들어간다
+    전날 상태를 저장해 두지 않고, 기준일 앞 sticky_days 거래일부터 날마다 다시 따져서 구한다
+    (어느 날을 다시 계산해도 같은 답이 나오고, 스냅샷이 빠진 날이 있어도 된다)."""
+    cfg = cfg or SETTINGS.match
+    out = {}
+    for c in codes:
+        px = prices.get(c)
+        if px is None or asof not in px.index:
+            continue
+        end = px.index.get_loc(asof)
+        closes = px["close"].to_numpy(dtype=float)
+        state = NONE
+        for pos in range(max(cfg.window - 1, end - cfg.sticky_days + 1), end + 1):
+            sh = classify(make_line(closes[pos - cfg.window + 1:pos + 1]))
+            keep = state == sh["best"] and sh["corr"] > cfg.exit_corr
+            state = sh["best"] if keep or sh["corr"] >= cfg.enter_corr else NONE
+        out[c] = state
+    return out
 
 
 def last_closed_day(prices: dict[str, pd.DataFrame], codes) -> pd.Timestamp:

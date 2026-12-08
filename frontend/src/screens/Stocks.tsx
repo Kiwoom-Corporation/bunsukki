@@ -5,7 +5,7 @@ import { won } from "../format";
 import type { ChangesResponse, HeroView, PortfolioStock, StockDetail } from "../types";
 
 // Figma 'Re-design · Bad Move 컬러' · 영웅 상세 · 종목 구성 (영웅 상세 → '전체 보기')
-//   전체: 지금 차트가 이 영웅 모양으로 판정된(유사도 70 이상) 종목 전부, 유사도순. 종목을 누르면 종목 상세 시트
+//   전체: 지금 차트가 이 영웅 모양으로 판정된(유사도 80 이상 편입, 75 이하 퇴출) 종목 전부, 유사도순. 종목을 누르면 종목 상세 시트
 //   종목 구성 변경 내역: 매일 스냅샷의 종목 구성을 전날과 비교한 편입(+)·제외(−). ‹ 날짜 ▾ › 로 바뀐 날을 하루씩 본다
 export default function Stocks({ view, onBack }: { view: HeroView; onBack: () => void }) {
   const asof = view.portfolio[0]?.dates.slice(-1)[0] ?? "";
@@ -49,7 +49,7 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
   return (
     <section className="screen detail">
       <TopBar onBack={onBack}
-              title={<>종목 구성 <Help text={`${asof ? `${asof} 기준, ` : ""}최근 20거래일 차트가 ${view.character} 모양과 닮은 코스피200 종목 중 유사도 70 이상을 모두 보여 줘요. 종목을 누르면 1년 종가를 볼 수 있어요.`} /></>} />
+              title={<>종목 구성 <Help text={`${asof ? `${asof} 기준, ` : ""}최근 20거래일 차트가 ${view.character} 모양과 닮은 코스피200 종목을 모두 보여 줘요. 유사도 80 이상이면 들어오고 75 이하로 떨어지면 빠져요. 종목을 누르면 1년 종가를 볼 수 있어요.`} /></>} />
       <div className="title-row"><b>전체</b><small>유사도순</small></div>
       <div className="list-card stock-list">
         {list.map((p) => (
