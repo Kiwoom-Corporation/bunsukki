@@ -52,11 +52,12 @@ export default function Tendency({ data, onBack, onNext }: { data: AnalysisResul
           items.map((t) => <Page key={t.id} t={t} horizon={data.habits.horizon} />)
         )}
       </div>
-      <div className="sticky-cta">
-        <button className="btn" onClick={page < items.length - 1 ? () => go(page + 1) : onNext}>
-          {page < items.length - 1 ? "다음 경향 보기" : "내 영웅 확인하기"}
-        </button>
-      </div>
+      {/* 아래 버튼은 마지막 경향(경향이 없을 때 포함)에서만: 앞 경향에서는 밀거나 위쪽 ‹ › 로 넘긴다 */}
+      {page >= items.length - 1 && (
+        <div className="sticky-cta">
+          <button className="btn" onClick={onNext}>내 영웅 확인하기</button>
+        </div>
+      )}
     </section>
   );
 }
