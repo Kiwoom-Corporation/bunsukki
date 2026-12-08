@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api";
 import { buildNotices, type Notice } from "./notices";
 import { loadFavs, loadRead, markAdded, saveFavs, saveRead } from "./prefs";
+import Accounts from "./screens/Accounts";
 import Alarm from "./screens/Alarm";
 import Analyzing, { Done } from "./screens/Analyzing";
 import Connect, { type Source } from "./screens/Connect";
@@ -10,6 +11,7 @@ import HeroDetail from "./screens/HeroDetail";
 import Landing from "./screens/Landing";
 import MyPage from "./screens/MyPage";
 import Ranking from "./screens/Ranking";
+import Reports from "./screens/Reports";
 import Stocks from "./screens/Stocks";
 import Tendency from "./screens/Tendency";
 import type { Account, CharactersResponse, HeroView } from "./types";
@@ -20,7 +22,7 @@ import type { Account, CharactersResponse, HeroView } from "./types";
 //   종목 구성에서 종목을 누르면 종목 상세 시트. 홈 ↔ 마이페이지 탭, 오른쪽 위 종 → 알림(alarm)
 type Screen =
   | "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "ranking"
-  | "mypage" | "alarm"
+  | "mypage" | "alarm" | "accounts" | "reports"   // 마이페이지 → 계좌 관리 · 지난 분석 리포트
   | "stocks"                  // 영웅 확인(내 영웅) → 자세히 보기 → 종목 구성
   | "charMatch" | "charStocks"; // 다른 영웅: 영웅 상세 → 전체 보기 → 종목 구성 // 순위·마이페이지·알림에서 다른 캐릭터를 눌렀을 때
 
@@ -86,6 +88,14 @@ export default function App() {
     setCurrent(a.id);
   }, []);
 
+  const removeAccount = (id: string) => {
+    setAccounts((prev) => {
+      const next = prev.filter((x) => x.id !== id);
+      saveIds(next.map((x) => x.id));
+      return next;
+    });
+  };
+
   const start = async (src: Source) => {
     setError("");
     setFinished(false);
@@ -107,15 +117,9 @@ export default function App() {
     }
   };
 
-  // 전체 영웅 순위에서 캐릭터를 눌렀을 때: 내 영웅이면 그 계좌 화면, 아니면 캐릭터 카드
+  // 전체 영웅 순위 · 즐겨찾기 · 알림에서 영웅을 눌렀을 때: 내 영웅이든 아니든 영웅 상세로
   const pickCharacter = async (key: string) => {
     setBack(screen === "charMatch" || screen === "charStocks" ? back : screen);
-    const own = accounts.find((a) => a.result.hero.type.key === key);
-    if (own) {
-      setCurrent(own.id);
-      setScreen("hero");
-      return;
-    }
     setCharKey(key);
     if (!chars) {
       try {
@@ -170,7 +174,7 @@ export default function App() {
   };
   // 계좌 선택 시트 열기: 연 화면을 기억해 두었다가, 시트 바깥을 눌러 닫으면 그 화면으로 돌아간다 (홈으로 보내지 않음)
   const openConnect = () => {
-    if (screen === "landing" || screen === "ranking" || screen === "mypage") setConnectBack(screen);
+    if (screen === "landing" || screen === "ranking" || screen === "mypage" || screen === "accounts") setConnectBack(screen);
     setScreen("connect");
   };
   const tab = (t: "home" | "my") => setScreen(t === "home" ? "ranking" : "mypage");
@@ -213,7 +217,22 @@ export default function App() {
       {screen === "mypage" && (
         <MyPage accounts={accounts} heroes={ranking} favs={favs} unread={unread}
                 onOpen={(id) => { setCurrent(id); setReportBack("mypage"); setScreen("tendency"); }}
-                onPick={pickCharacter} onFav={toggleFav} onAdd={openConnect} onAlarm={openAlarm} onTab={tab} />
+                onPick={pickCharacter} onFav={toggleFav} onAdd={openConnect} onAlarm={openAlarm} onTab={tab}
+                onAccounts={() => setScreen("accounts")} onReports={() => setScreen("reports")} />
+      )}
+      {screen === "accounts" && (
+        <Accounts accounts={accounts} onBack={() => setScreen("mypage")} onAdd={openConnect}
+                  onReanalyze={(id) => {
+                    const a = accounts.find((x) => x.id === id);
+                    if (!a) return;
+                    start({ kind: "sample", id, broker: a.result.account.broker });   // 저장된 id 로 다시 분석 → 경향부터
+                    setReportBack("accounts");
+                  }}
+                  onRemove={removeAccount} />
+      )}
+      {screen === "reports" && (
+        <Reports accounts={accounts} onBack={() => setScreen("mypage")}
+                 onOpen={(id) => { setCurrent(id); setReportBack("reports"); setScreen("tendency"); }} />
       )}
       {screen === "alarm" && (
         <Alarm notices={notices} read={read} onRead={(id) => markRead([id])}

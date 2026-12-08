@@ -4,7 +4,7 @@ import { ShapeLine, shapeLabel } from "../shapes";
 import type { Account, RankingRow } from "../types";
 
 // Figma 'Re-design · Bad Move 컬러' · 마이페이지: 계좌 관리 · 지난 분석 리포트 · 즐겨찾기한 영웅 (+ 영웅 추가하기 시트)
-export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick, onFav, onAdd, onAlarm, onTab }: {
+export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick, onFav, onAdd, onAlarm, onTab, onAccounts, onReports }: {
   accounts: Account[];
   heroes: RankingRow[]; // 영웅 9명 (형 key · 이름 · 캐릭터)
   favs: string[];
@@ -13,13 +13,14 @@ export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick,
   onPick: (key: string) => void; // 즐겨찾기 카드 → 그 캐릭터
   onFav: (key: string) => void;
   onAdd: () => void; // 계좌 추가 → 계좌 선택
+  onAccounts: () => void; // 계좌 관리 전체 보기
+  onReports: () => void; // 지난 분석 리포트 전체 보기
   onAlarm: () => void;
   onTab: (t: "home" | "my") => void;
 }) {
-  const [all, setAll] = useState(false);
   const [sheet, setSheet] = useState(false);
   const reports = [...accounts].sort((a, b) => b.result.asof.localeCompare(a.result.asof));
-  const shown = all ? reports : reports.slice(0, 3);
+  const shown = reports.slice(0, 3);
   const favHeroes = favs.map((k) => heroes.find((h) => h.key === k)).filter((h): h is RankingRow => !!h);
 
   return (
@@ -31,7 +32,7 @@ export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick,
         <div className="card">
           <div className="mp-hd">
             <span>연결된 계좌 {accounts.length}개</span>
-            <button className="more" onClick={onAdd}>계좌 추가 <Chevron /></button>
+            <button className="more" onClick={accounts.length ? onAccounts : onAdd}>{accounts.length ? "전체 보기" : "계좌 추가"} <Chevron /></button>
           </div>
           {accounts.length > 0 ? (
             <div className="brokers">
@@ -50,9 +51,7 @@ export default function MyPage({ accounts, heroes, favs, unread, onOpen, onPick,
         <div className="card">
           <div className="mp-hd">
             <span>리포트 {reports.length}개</span>
-            {reports.length > 3 && (
-              <button className="more" onClick={() => setAll(!all)}>{all ? "접기" : "전체 보기"} <Chevron /></button>
-            )}
+            {reports.length > 0 && <button className="more" onClick={onReports}>전체 보기 <Chevron /></button>}
           </div>
           {shown.map((a) => {
             const t = a.result.hero.type;
