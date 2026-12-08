@@ -186,6 +186,7 @@ export interface ChangesResponse {
 export interface HeroView extends ShapeRef {
   title?: string; // 영웅 카드 문구 (영웅 상세의 카드)
   quote?: string;
+  desc?: string; // 카드 뒷면 설명
   portfolio: PortfolioStock[];
   ranking: RankingRow[];
 }

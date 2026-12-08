@@ -26,7 +26,7 @@ export default function Character({ info, portfolio, ranking, onBack, onMore }: 
 }
 
 // 다른 영웅 카드 뒷면: 내 매수 기록이 없으니, 이 영웅이 나오는 매수 직전 20거래일 '대표 모양'으로 설명
-function ShapeEvidence({ info, ink }: { info: CharacterInfo; ink: string }) {
+export function ShapeEvidence({ info, ink }: { info: CharacterInfo; ink: string }) {
   const h = hero(info.character);
   const v = SHAPE_LINES[info.key];
   const W = 280, H = 150, px = 12, py = 16;
@@ -49,7 +49,7 @@ function ShapeEvidence({ info, ink }: { info: CharacterInfo; ink: string }) {
       <div className="ev-instinct">
         <b>{info.character} 본능은 · {h.instinct || info.name}</b>
         <ul>
-          <li>{info.desc}</li>
+          {info.desc && <li>{info.desc}</li>}
           <li>매수 직전 20거래일이 '{info.name}' 모양인 매매가 많으면 이 영웅이 나와요</li>
         </ul>
       </div>
