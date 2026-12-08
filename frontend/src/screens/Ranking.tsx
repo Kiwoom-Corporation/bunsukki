@@ -37,7 +37,7 @@ export default function Ranking({ accounts, ranking, asof, favs, unread, onOpen,
             <button className="my-card" key={a.id} onClick={() => onOpen(a.id)}>
               <div className="a">{acc.broker} · {acc.label}{acc.masked ? `(${acc.masked})` : ` · ${USER_NAME}`}</div>
               <div className="m">
-                <Avatar character={t.character} size={56} />
+                <Avatar character={t.character} size={56} face />
                 <div><b>{t.character}</b><small>{hero(t.character).instinct || t.name}</small></div>
                 <span className={`v ${upDown(r?.ret)}`}>{pct(r?.ret)}</span>
               </div>
@@ -65,7 +65,7 @@ export default function Ranking({ accounts, ranking, asof, favs, unread, onOpen,
             <div className={`lr ${r.rank <= 3 ? "top" : ""}`} key={r.key} role="button" tabIndex={0} onClick={() => onPick(r.key)}
                  onKeyDown={(e) => { if (e.key === "Enter") onPick(r.key); }}>
               <span className="n">{r.rank}</span>
-              <Avatar character={r.character} />
+              <Avatar character={r.character} face />
               <div>
                 <b>
                   {r.character}

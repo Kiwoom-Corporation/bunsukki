@@ -49,11 +49,13 @@ export function BrokerLogo({ broker, size = 40 }: { broker: string; size?: numbe
   return <span className="broker" style={{ width: size, height: size }} title={broker}>{broker.slice(0, 1) || "?"}</span>;
 }
 
-export function Avatar({ character, size = 40 }: { character: string; size?: number }) {
+// face: 전신 그림 대신 얼굴만 있는 그림을 쓴다 (전체 영웅 순위). 얼굴 그림이 없는 캐릭터는 전신 그림
+export function Avatar({ character, size = 40, face = false }: { character: string; size?: number; face?: boolean }) {
   const h = hero(character);
+  const src = face && h.face ? h.face : h.img;
   return (
-    <span className="ava" style={{ background: h.ava, width: size, height: size }}>
-      {h.img && <img src={h.img} alt={character} />}
+    <span className={`ava${face && h.face ? " face" : ""}`} style={{ background: h.ava, width: size, height: size }}>
+      {src && <img src={src} alt={character} />}
     </span>
   );
 }
