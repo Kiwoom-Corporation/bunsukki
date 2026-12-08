@@ -434,7 +434,10 @@ img { display: block; }
 .al-empty { text-align: center; color: var(--muted); font-size: 14px; margin-top: 80px; }
 
 /* ── 마이페이지 ── */
-.mypage .sec { margin-top: 16px; }
+/* 홈과 같은 자리에 첫 제목·첫 카드가 오게: 제목 줄을 홈의 .title-row 와 같은 높이(16 + 24 + 16)로 맞춘다 */
+.mypage .sec { margin: 0; }
+.mypage .sec + .sec { margin-top: 14px; }
+.mypage .sec-title { margin: 0; padding: 16px 0; line-height: 24px; }
 .mp-hd { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--sub); margin-bottom: 14px; }
 .mp-hd .more { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--ink); display: inline-flex; align-items: center; gap: 8px; }
 .mp-hd .more svg, .rp .chev svg { width: 6px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
