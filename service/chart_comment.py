@@ -1,7 +1,7 @@
 """
 경향 화면 '차트 분석' 카드 문구: 사례 차트(종목 봉 차트) 자체를 두세 줄로 풀어 쓴다.
 
-  chart_facts(candle, name, side)   차트에서 숫자를 뽑는다 (화면과 같은 '매매일 전 6개월 ~ 매매일' 구간)
+  chart_facts(candle, name, side)   차트에서 숫자를 뽑는다 (화면 차트의 '매매일 전 12주 ~ 매매일' 구간. 화면에 함께 나오는 매매일 뒤 1주는 문장에 쓰지 않는다)
   rule_comment(facts)               규칙으로 만든 문장 (LLM이 없거나 실패할 때)
   llm_comment(facts)                로컬 LLM 문장 (OpenAI 호환 API: Ollama · LM Studio · llama.cpp server)
   fill_comments(habits, ...)        결과 JSON의 경향마다·종목마다 stock["comment"] 를 채운다
@@ -28,7 +28,8 @@ from datetime import date
 
 import numpy as np
 
-MONTHS = 6                     # frontend/src/components/CandleChart.tsx MONTHS 와 같게
+WEEKS = 12                     # frontend/src/components/CandleChart.tsx WEEKS_BEFORE 와 같게
+WINDOW = f"{WEEKS}w"            # 문장이 어느 구간을 보고 쓴 것인지 (구간을 바꾸면 예전 문장은 옮기지 않는다)
 DEFAULT_MODEL = "exaone3.5:7.8b"
 
 
@@ -45,7 +46,7 @@ def _minus_months(d: str, months: int) -> str:
     m -= months
     while m <= 0:
         m, y = m + 12, y - 1
-    # JS Date.UTC 처럼 넘치는 날짜는 다음 달로 (예: 8-31 - 6개월 → 3-03)
+    # JS Date.UTC 처럼 넘치는 날짜는 다음 달로 (예: 8-31 - 12주 → 3-03)
     import calendar
     last = calendar.monthrange(y, m)[1]
     if dd > last:
@@ -56,13 +57,11 @@ def _minus_months(d: str, months: int) -> str:
 
 
 def _window(c: dict) -> tuple[int, int]:
-    """화면 trimCase 와 같은 구간 [a, end]"""
+    """화면 trimCase 의 앞부분과 같은 구간 [a, end] = 매매일 전 12주 ~ 매매일"""
+    from datetime import timedelta
     end = min(c["trade"], len(c["c"]) - 1)
-    cut = _minus_months(c["dates"][end], MONTHS)
+    cut = (date.fromisoformat(c["dates"][end]) - timedelta(weeks=WEEKS)).isoformat()
     a = next((k for k, d in enumerate(c["dates"]) if d >= cut), 0)
-    span = c.get("span")
-    if span and span["from"] < a:
-        a = max(0, span["from"] - 5)
     return a, end
 
 
@@ -148,7 +147,7 @@ def facts_text(f: dict) -> str:
     """LLM에 넘기는 사실 목록. 작은 모델이 지어내지 않도록 필요한 것만, 숫자는 다 포맷하고 방향은 말로 붙인다."""
     sd = f["side"]
     ln = [f"종목: {f['name']}",
-          f"6개월 등락률: {_pct(f['chg_period'])} ({_dir(f['chg_period'])})"]
+          f"12주 등락률: {_pct(f['chg_period'])} ({_dir(f['chg_period'])})"]
     if f.get("months"):
         full = [(m, r) for m, r, part in f["months"] if not part]
         if full:
@@ -162,9 +161,9 @@ def facts_text(f: dict) -> str:
         ln.append(f"가장 크게 빠진 5거래일: {_md(f['drop5_date'])}까지 {_pct(f['drop5'])}")
     if "chg_20d" in f:
         ln.append(f"{sd}하기 전 20거래일 등락률: {_pct(f['chg_20d'])} ({_dir(f['chg_20d'])})")
-    ln.append(f"6개월 최고가: {_won(f['hi'])} ({_md(f['hi_date'])})")
-    ln.append(f"{sd}한 날 주가는 6개월 최고가보다 {abs(f['from_hi']) * 100:.1f}% 낮음")
-    ln.append(f"{sd}한 날 6개월 가격대 안 위치: {_pos(f['pos'])}")
+    ln.append(f"12주 최고가: {_won(f['hi'])} ({_md(f['hi_date'])})")
+    ln.append(f"{sd}한 날 주가는 12주 최고가보다 {abs(f['from_hi']) * 100:.1f}% 낮음")
+    ln.append(f"{sd}한 날 12주 가격대 안 위치: {_pos(f['pos'])}")
     if "align" in f:
         desc = {"정배열": "정배열 (짧은 선이 위, 오르는 흐름)", "역배열": "역배열 (짧은 선이 아래, 내리는 흐름)",
                 "뒤섞임": "뒤섞임 (방향이 뚜렷하지 않음)"}[f["align"]]
@@ -197,9 +196,9 @@ def rule_comment(f: dict) -> list[str]:
     chg = f["chg_period"]
     # ① 큰 흐름
     if abs(chg) <= 0.03:
-        first = f"{MONTHS}개월 동안 {_pct(chg)}로 거의 제자리였어요"
+        first = f"{WEEKS}주 동안 {_pct(chg)}로 거의 제자리였어요"
     else:
-        first = f"{MONTHS}개월 동안 {abs(chg) * 100:.1f}% {'올랐어요' if chg > 0 else '내렸어요'}"
+        first = f"{WEEKS}주 동안 {abs(chg) * 100:.1f}% {'올랐어요' if chg > 0 else '내렸어요'}"
     if f.get("drop5", 0) < -0.08:
         first = first.replace("였어요", "였고").replace("올랐어요", "올랐고").replace("내렸어요", "내렸고")
         first += f", {_md(f['drop5_date'])}까지 5거래일 동안 {abs(f['drop5']) * 100:.1f}% 급락한 구간도 있었어요"
@@ -207,9 +206,9 @@ def rule_comment(f: dict) -> list[str]:
     # ② 매매일 자리
     where = _pos(f["pos"])
     if f["from_hi"] > -0.03:
-        out.append(f"{side}한 날은 {MONTHS}개월 최고가 바로 아래, 구간 {_ida(where)}.")
+        out.append(f"{side}한 날은 {WEEKS}주 최고가 바로 아래, 구간 {_ida(where)}.")
     else:
-        out.append(f"{side}한 날 주가는 {MONTHS}개월 최고가보다 {abs(f['from_hi']) * 100:.1f}% 낮은 구간 {_ida(where)}.")
+        out.append(f"{side}한 날 주가는 {WEEKS}주 최고가보다 {abs(f['from_hi']) * 100:.1f}% 낮은 구간 {_ida(where)}.")
     # ③ 이동평균선
     if "align" in f:
         ma20 = f.get("vs_ma20")
@@ -228,30 +227,30 @@ def rule_comment(f: dict) -> list[str]:
 # ════════════════════════════════════════════════════════════════════
 SYSTEM = (
     "너는 주식 차트를 초보 투자자에게 쉽게 풀어 주는 설명가야. '차트 데이터'에 적힌 사실만으로 "
-    "이 종목의 지난 6개월 차트를 2~3문장으로 설명해.\n"
+    "이 종목의 지난 12주 차트를 2~3문장으로 설명해.\n"
     "지킬 것:\n"
     "- 모든 문장은 '~했어요', '~였어요'처럼 해요체 과거형으로 끝낸다. '~했다', '~습니다'는 쓰지 않는다.\n"
     "- 한 문장은 50자 안팎으로 짧게. 종목 이름은 쓰지 않는다.\n"
     "- 데이터에 없는 내용(봉 색깔, 연속 상승·하락, 거래량, 뉴스, 이유)은 절대 쓰지 않는다.\n"
     "- 숫자는 데이터에 적힌 값을 그대로 쓰고 '약'을 붙이지 않는다.\n"
     "- 전망, 추천, 좋다·나쁘다 평가, '우려', '신호', '기대', '현재'는 쓰지 않는다.\n"
-    "- 1문장: 6개월 큰 흐름. 2문장: 매매한 날이 그 흐름에서 어떤 자리였는지. 3문장(선택): 이동평균선.\n"
+    "- 1문장: 12주 큰 흐름. 2문장: 매매한 날이 그 흐름에서 어떤 자리였는지. 3문장(선택): 이동평균선.\n"
     "- 문장마다 줄을 바꾸고 번호·기호 없이 문장만 쓴다."
 )
 
 # 형식을 보여 주는 예시 하나 (가상 종목·가상 숫자: 답에 이 숫자가 나오면 검사에서 걸러진다)
 EXAMPLE_FACTS = """종목: 가나전자
-6개월 등락률: +34.2% (상승)
+12주 등락률: +34.2% (상승)
 가장 많이 오른 달: 7월 +21.7%
 가장 많이 내린 달: 4월 -8.3%
 매수하기 전 20거래일 등락률: +6.4% (상승)
-6개월 최고가: 81,300원 (8월 27일)
-매수한 날 주가는 6개월 최고가보다 2.9% 낮음
-매수한 날 6개월 가격대 안 위치: 꼭대기 근처
+12주 최고가: 81,300원 (8월 27일)
+매수한 날 주가는 12주 최고가보다 2.9% 낮음
+매수한 날 12주 가격대 안 위치: 꼭대기 근처
 매수한 날 이동평균선(5·20·60일): 정배열 (짧은 선이 위, 오르는 흐름)
 매수한 날 주가는 20일선 위"""
-EXAMPLE_ANSWER = """6개월 동안 34.2% 올랐고, 특히 7월에 21.7% 뛰며 상승을 이끌었어요.
-매수한 날은 최고가보다 2.9% 낮은, 6개월 가격대의 꼭대기 근처였어요.
+EXAMPLE_ANSWER = """12주 동안 34.2% 올랐고, 특히 7월에 21.7% 뛰며 상승을 이끌었어요.
+매수한 날은 최고가보다 2.9% 낮은, 12주 가격대의 꼭대기 근처였어요.
 이동평균선은 짧은 선이 위에 놓인 정배열로 오르는 흐름이 이어지던 때였어요."""
 
 BANNED = re.compile(r"(추천|사세요|파세요|전망|기대|우려|신호|긍정|부정|잠재|현재|앞으로|것으로 보|가능성|"
@@ -318,11 +317,11 @@ def _check(lines: list[str], allowed: set[str], f: dict, ft: str = "") -> str | 
     al = f.get("align")
     if ("정배열" in text and al != "정배열") or ("역배열" in text and al != "역배열"):
         return "이동평균선 배열을 데이터대로 써 주세요"
-    first, chg = lines[0], f["chg_period"]          # 첫 문장 방향이 6개월 등락과 맞는지
+    first, chg = lines[0], f["chg_period"]          # 첫 문장 방향이 12주 등락과 맞는지
     up = re.search(r"(올랐|오른|상승|뛰었)", first)
     dn = re.search(r"(내렸|내린|하락|빠졌|떨어)", first)
     if (chg > 0.03 and dn and not up) or (chg < -0.03 and up and not dn):
-        return "6개월 흐름의 방향을 데이터대로 써 주세요"
+        return "12주 흐름의 방향을 데이터대로 써 주세요"
     return None
 
 
@@ -394,9 +393,9 @@ def comment_for(hid: str, side: str, stock: dict, cfg: dict | None, deadline: fl
     if cfg and (deadline is None or time.time() < deadline):
         lines = llm_comment(f, cfg, log=log)
         if lines:
-            return {"lines": lines, "by": "llm", "model": cfg["model"], "key": case_key(hid, stock),
+            return {"lines": lines, "by": "llm", "model": cfg["model"], "key": case_key(hid, stock), "win": WINDOW,
                     "made": date.today().isoformat()}
-    return {"lines": rule_comment(f), "by": "rule", "key": case_key(hid, stock)}
+    return {"lines": rule_comment(f), "by": "rule", "key": case_key(hid, stock), "win": WINDOW}
 
 
 def _still_ok(lines: list[str], side: str, stock: dict) -> bool:
@@ -417,12 +416,13 @@ def fill_comments(habits: dict, cfg: dict | None = "env", budget: float | None =
     for t in habits.get("items", []):
         for s in t.get("stocks", []):
             old = s.get("comment")
-            if not force and old and old.get("by") == "llm" and old.get("key") == case_key(t["id"], s):
+            if (not force and old and old.get("by") == "llm" and old.get("win") == WINDOW
+                    and old.get("key") == case_key(t["id"], s)):
                 if _still_ok(old["lines"], t["side"], s):      # 검사가 바뀌어도 통과하는 문장만 그대로 둔다
                     continue
                 if log:
                     log(f"  {t['title']} · {s['name']}: 예전 문장이 지금 검사를 통과하지 못해 다시 만들어요")
-            if not force and old and not cfg:
+            if not force and old and not cfg and old.get("win") == WINDOW:
                 continue
             t0 = time.time()
             s["comment"] = comment_for(t["id"], t["side"], s, cfg, deadline, log)
@@ -437,7 +437,7 @@ def carry_comments(new_habits: dict, old_habits: dict | None) -> int:
     if not old_habits:
         return 0
     old = {c["key"]: c for t in old_habits.get("items", []) for s in t.get("stocks", [])
-           if (c := s.get("comment")) and c.get("by") == "llm" and c.get("key")}
+           if (c := s.get("comment")) and c.get("by") == "llm" and c.get("key") and c.get("win") == WINDOW}
     n = 0
     for t in new_habits.get("items", []):
         for s in t.get("stocks", []):

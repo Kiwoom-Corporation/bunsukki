@@ -72,10 +72,10 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
     setInfo(null);
   }, [t.id, si]);
   const s = t.stocks[si];
-  // 사례 차트는 매매일 전 6개월 ~ 매매일만
+  // 사례 차트는 매매일 전 12주 ~ 매매일 뒤 1주만 (13주)
   const cc = useMemo(() => (s?.candle ? trimCase(s.candle) : null), [s]);
-  // 차트 위 등락률: 사례 차트면 그 구간, 아니면(예전 결과) 최근 1년
-  const change = cc ? cc.c[cc.c.length - 1] / cc.c[0] - 1 : s?.change ?? null;
+  // 차트 위 등락률: 사례 차트면 차트 시작(12주 전) ~ 매매일, 아니면(예전 결과) 최근 1년
+  const change = cc ? cc.c[cc.trade] / cc.c[0] - 1 : s?.change ?? null;
   // 누른 영역에 보여 줄 게 있을 때만 카드를 연다 (같은 영역을 다시 누르면 닫힘)
   const tap = (r: Region) => setInfo((v) => (v === r || (r === "chart" && !cc?.lines?.length) ? null : r));
   const tapHint = cc && (cc.span || cc.trigger >= 0 ? "분홍 영역을 누르면 설명, " : cc.lines?.length ? "차트를 누르면 설명, " : "");

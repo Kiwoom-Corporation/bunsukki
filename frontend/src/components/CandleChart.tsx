@@ -15,7 +15,8 @@ export const hlineColor = (muted?: boolean) => (muted ? "#8f8a86" : HLINE_COLOR)
 export type Region = "trigger" | "span" | "chart";
 
 const VISIBLE = 40;      // 한 화면에 보이는 봉 수 (나머지는 옆으로 스크롤)
-const MONTHS = 6;        // 차트 전체 기간: 매매일 전 6개월 ~ 매매일
+const WEEKS_BEFORE = 12; // 차트 전체 기간: 매매일 전 12주 ~ 매매일 뒤 1주 (13주)
+const WEEKS_AFTER = 1;
 const AXIS_W = 54;       // 오른쪽 가격 축 너비
 const END_PAD = 14;      // 마지막 봉 오른쪽 여백 (매수·매도 글씨가 잘리지 않게)
 const LONG_PRESS = 380;  // 꾹 누르기 (ms)
@@ -34,14 +35,17 @@ function ticks(lo: number, hi: number, want = 4): number[] {
   return out;
 }
 
-// 사례 차트를 '매매일 전 6개월 ~ 매매일'로 자른다 (예전 결과는 앞 1년·뒤 3개월이 들어 있음).
-//   버틴 기간(span)이 6개월보다 길면 그 시작이 보이도록 앞을 조금 더 남긴다.
-export function trimCase(c: CaseChart, months = MONTHS): CaseChart {
-  const end = Math.min(c.trade, c.c.length - 1);
-  const [y, m, d] = c.dates[end].split("-").map(Number);
-  const cut = new Date(Date.UTC(y, m - 1 - months, d)).toISOString().slice(0, 10);
-  let a = Math.max(0, c.dates.findIndex((x) => x >= cut));
-  if (c.span && c.span.from < a) a = Math.max(0, c.span.from - 5);
+// 사례 차트를 '매매일 전 12주 ~ 매매일 뒤 1주'(13주)로 자른다. 그 밖의 봉은 보여 주지 않는다.
+//   버틴 기간(span)이 12주보다 길어도 앞을 더 남기지 않고, 띠가 차트 왼쪽 끝부터 시작한다.
+//   매매일 뒤 봉이 없는 결과(예전 분석, 최근 매매)는 있는 데까지만.
+export function trimCase(c: CaseChart, before = WEEKS_BEFORE, after = WEEKS_AFTER): CaseChart {
+  const t = Math.min(c.trade, c.c.length - 1);
+  const [y, m, d] = c.dates[t].split("-").map(Number);
+  const day = (n: number) => new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  const from = day(-7 * before), to = day(7 * after);
+  const a = Math.max(0, c.dates.findIndex((x) => x >= from));
+  let end = t;
+  while (end + 1 < c.c.length && c.dates[end + 1] <= to) end++;
   if (a === 0 && end === c.c.length - 1) return c;
   const sl = <T,>(xs: T[]) => xs.slice(a, end + 1);
   const inR = (i: number) => i >= a && i <= end;
@@ -50,7 +54,7 @@ export function trimCase(c: CaseChart, months = MONTHS): CaseChart {
     ...c,
     dates: sl(c.dates), o: sl(c.o), h: sl(c.h), l: sl(c.l), c: sl(c.c),
     trigger: inR(c.trigger) ? r(c.trigger) : -1,
-    trade: r(end),
+    trade: r(t),
     marks: c.marks?.filter((x) => inR(x.i)).map((x) => ({ ...x, i: r(x.i) })),
     span: c.span && c.span.to >= a && c.span.from <= end
       ? { ...c.span, from: Math.max(0, r(c.span.from)), to: Math.min(r(end), r(c.span.to)) } : null,
@@ -60,7 +64,7 @@ export function trimCase(c: CaseChart, months = MONTHS): CaseChart {
 }
 
 // 경향의 '가장 최근 사례' 봉(캔들) 차트: 빨강 = 양봉, 파랑 = 음봉
-//   봉 40개씩 보이고, 처음엔 매매일이 오른쪽 끝에 오도록 스크롤해 두고, 옆으로 밀면 이전 흐름을 볼 수 있다.
+//   봉 40개씩 보이고, 처음엔 매매일과 그 뒤 1주가 오른쪽 끝에 오도록 스크롤해 두고, 옆으로 밀면 이전 흐름을 볼 수 있다.
 //   탭 → onTap(누른 영역) → 영역별 설명 카드(overlay) / 꾹 누르기 → 그 봉의 날짜·가격
 export default function CandleChart({ data, side, height = 210, active, onTap, overlay }: {
   data: CaseChart;
@@ -91,7 +95,7 @@ export default function CandleChart({ data, side, height = 210, active, onTap, o
   const X = (i: number) => step * (i + 0.5);
 
   // 가격 축은 지금 화면에 보이는 봉 기준 (스크롤하면 따라 바뀜)
-  const startLeft = Math.max(0, Math.min(W - view, X(data.trade) + step / 2 + END_PAD - view));
+  const startLeft = Math.max(0, W - view);      // 처음엔 오른쪽 끝(매매일 뒤 1주까지)이 보이게
   const [left, setLeft] = useState<number | null>(null);
   const curLeft = left ?? startLeft;
   const i0 = Math.max(0, Math.floor(curLeft / step) - 1);
@@ -109,7 +113,7 @@ export default function CandleChart({ data, side, height = 210, active, onTap, o
     vs.reduce((d, v, i) => (v == null ? d : d + `${d && vs[i - 1] != null ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`), "");
   const yt = ticks(lo, hi);
 
-  // 매매일이 오른쪽 끝에 오도록
+  // 차트 오른쪽 끝(매매일 + 1주)이 보이도록
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el) el.scrollLeft = startLeft;
