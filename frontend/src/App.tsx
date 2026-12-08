@@ -4,7 +4,6 @@ import { buildNotices, type Notice } from "./notices";
 import { loadFavs, loadRead, markAdded, saveFavs, saveRead } from "./prefs";
 import Alarm from "./screens/Alarm";
 import Analyzing, { Done } from "./screens/Analyzing";
-import Character from "./screens/Character";
 import Connect, { type Source } from "./screens/Connect";
 import Hero from "./screens/Hero";
 import HeroDetail from "./screens/HeroDetail";
@@ -15,13 +14,15 @@ import Stocks from "./screens/Stocks";
 import Tendency from "./screens/Tendency";
 import type { Account, CharactersResponse, HeroView } from "./types";
 
-// 화면 흐름 (Figma Re-design · Bad Move 컬러): 랜딩 → 계좌 선택 시트(connect) → 분석 중 → 완료 → 경향 → 영웅 확인 → 자세히 보기(HeroDetail) / 순위·홈
-//   홈(ranking) ↔ 마이페이지(mypage) 탭, 두 화면 오른쪽 위 종 → 알림(alarm)
+// 화면 흐름 (Figma Re-design · Bad Move 컬러):
+//   랜딩 → 계좌 선택 시트(connect) → 분석 중 → 완료 → 경향 3장 → 영웅 확인(○○님의 매매 성향) → 자세히 보기 → 종목 구성
+//   홈(ranking) 전체 영웅 순위: 내 영웅 → 영웅 확인, 다른 영웅 → 영웅 상세(charMatch) → 전체 보기 → 종목 구성
+//   종목 구성에서 종목을 누르면 종목 상세 시트. 홈 ↔ 마이페이지 탭, 오른쪽 위 종 → 알림(alarm)
 type Screen =
-  | "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "match" | "ranking"
+  | "landing" | "connect" | "analyzing" | "done" | "tendency" | "hero" | "ranking"
   | "mypage" | "alarm"
-  | "stocks" | "charStocks" // 영웅 상세 → 종목 구성 (내 영웅 · 다른 캐릭터)
-  | "character" | "charMatch"; // 순위·마이페이지·알림에서 다른 캐릭터를 눌렀을 때
+  | "stocks"                  // 영웅 확인(내 영웅) → 자세히 보기 → 종목 구성
+  | "charMatch" | "charStocks"; // 다른 영웅: 영웅 상세 → 전체 보기 → 종목 구성 // 순위·마이페이지·알림에서 다른 캐릭터를 눌렀을 때
 
 const KEY = "hero-style:accounts";
 const loadIds = (): string[] => {
@@ -107,7 +108,7 @@ export default function App() {
 
   // 전체 영웅 순위에서 캐릭터를 눌렀을 때: 내 영웅이면 그 계좌 화면, 아니면 캐릭터 카드
   const pickCharacter = async (key: string) => {
-    setBack(screen === "character" || screen === "charMatch" || screen === "charStocks" ? back : screen);
+    setBack(screen === "charMatch" || screen === "charStocks" ? back : screen);
     const own = accounts.find((a) => a.result.hero.type.key === key);
     if (own) {
       setCurrent(own.id);
@@ -122,7 +123,7 @@ export default function App() {
         return;
       }
     }
-    setScreen("character");
+    setScreen("charMatch");
   };
 
   const cur = accounts.find((a) => a.id === current) ?? accounts[0];
@@ -187,22 +188,14 @@ export default function App() {
       )}
       {screen === "hero" && cur && (
         <Hero data={cur.result} fav={favs.includes(cur.result.hero.type.key)} onFav={() => toggleFav(cur.result.hero.type.key)}
-              onExit={() => setScreen("ranking")} onMore={() => setScreen("match")}
+              onExit={() => setScreen("ranking")} onMore={() => setScreen("stocks")}
               onRanking={() => setScreen("ranking")} />
       )}
-      {screen === "match" && curView && (
-        <HeroDetail view={curView} onBack={() => setScreen("hero")} onAll={() => setScreen("stocks")}
-                    fav={favs.includes(curView.key)} onFav={() => toggleFav(curView.key)} />
-      )}
-      {screen === "character" && charInfo && charView && (
-        <Character info={charInfo} portfolio={charView.portfolio} ranking={charView.ranking}
-                   onBack={() => setScreen(back)} onMore={() => setScreen("charMatch")} />
-      )}
       {screen === "charMatch" && charView && (
-        <HeroDetail view={charView} onBack={() => setScreen("character")} onAll={() => setScreen("charStocks")}
+        <HeroDetail view={charView} onBack={() => setScreen(back)} onAll={() => setScreen("charStocks")}
                     fav={favs.includes(charView.key)} onFav={() => toggleFav(charView.key)} />
       )}
-      {screen === "stocks" && curView && <Stocks view={curView} onBack={() => setScreen("match")} />}
+      {screen === "stocks" && curView && <Stocks view={curView} onBack={() => setScreen("hero")} />}
       {screen === "charStocks" && charView && <Stocks view={charView} onBack={() => setScreen("charMatch")} />}
       {screen === "ranking" && (
         <Ranking accounts={accounts} ranking={ranking} asof={rankingAsof}

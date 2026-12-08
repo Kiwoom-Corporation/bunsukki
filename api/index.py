@@ -7,6 +7,7 @@
   POST /api/analyze                거래원장 엑셀 업로드 → 분석 → {id, result}
   GET  /api/ranking                오늘(전날 기준) 캐릭터 20거래일 수익률 순위
   GET  /api/characters             캐릭터 9명 설명 + 캐릭터별 포트폴리오 + 순위 (순위 목록에서 캐릭터 눌렀을 때)
+  GET  /api/stocks/{code}          종목 1년 일별 종가 (종목 구성 → 종목 상세 시트)
   GET  /api/characters/{key}/changes   그 캐릭터 종목 구성(유사도 TOP 10)의 날짜별 편입·제외 내역 (종목 구성 화면)
 
 로컬 실행:  uvicorn api.index:app --reload --port 8000   (SUPABASE_URL 이 없으면 PC 파일로 동작)
@@ -108,6 +109,8 @@ def portfolio_changes(history: list[dict], key: str) -> list[dict]:
         cp, pp = cur.get("portfolios") or {}, prev.get("portfolios") or {}
         if key not in cp or key not in pp:
             continue
+        if len(pp[key]) == 10 and len(cp[key]) > 10:
+            continue          # 전날은 TOP 10 까지만 저장하던 때 → 11번째부터가 전부 '편입'으로 보이지 않게
         a = {p["code"]: p["name"] for p in cp[key]}
         b = {p["code"]: p["name"] for p in pp[key]}
         added = [{"code": c, "name": n} for c, n in a.items() if c not in b]
@@ -123,3 +126,23 @@ def character_changes(key: str):
         _hist["v"], _hist["t"] = store.snapshot_portfolios(), time.time()
     hist = _hist["v"] or []
     return {"key": key, "asof": str(hist[0]["asof"])[:10] if hist else None, "changes": portfolio_changes(hist, key)}
+
+
+@app.get("/api/stocks/{code}")
+def stock(code: str):
+    """종목 상세 시트: 최근 1년(약 250거래일) 일별 종가와 전일 대비"""
+    code = code.strip().upper()
+    if not (len(code) == 6 and code.isalnum()):
+        raise HTTPException(404, "종목을 찾을 수 없어요")
+    df = store.prices([code]).get(code)
+    if df is None or len(df) < 2:
+        raise HTTPException(404, "이 종목의 시세가 아직 없어요")
+    c = df["close"].dropna().tail(250)
+    last, prev = float(c.iloc[-1]), float(c.iloc[-2])
+    try:
+        name = store.stock_names().get(code, code)
+    except Exception:
+        name = code
+    return {"code": code, "name": name, "close": round(last), "prev": round(prev),
+            "change": round(last - prev), "pct": round((last / prev - 1) * 100, 2),
+            "dates": [d.strftime("%Y-%m-%d") for d in c.index], "closes": [round(float(v)) for v in c]}

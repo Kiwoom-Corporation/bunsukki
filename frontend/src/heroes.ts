@@ -1,6 +1,6 @@
 // 캐릭터 9명: 그림(Figma '캐릭터 행'의 투명 PNG)과 카드 색 (Bad Move 팔레트: 연두 · 연보라 · 분홍 · 베이지)
 // 형(key) ↔ 캐릭터 매칭은 서버(similar_chart/chart_match.py SHAPES ← data/pattern_templates.json)가 정한다.
-// 사마의·원소·유선은 Figma에 아직 그림이 없어 이름 글자 그림(svg)으로 대신한다 → 그림이 생기면 public/img 에 넣고 img 경로만 바꾼다.
+// 9명: 관우 · 사마의 · 초선 · 유비 · 동탁 · 조조 · 여포 · 제갈량 · 장비 (기획 자료의 9형 영웅 카드)
 
 export interface HeroMeta {
   img: string;
@@ -12,7 +12,11 @@ export interface HeroMeta {
 
 export const HEROES: Record<string, HeroMeta> = {
   관우: { img: "/img/gwanwoo.png", card: "#e6ebc3", tile: "#e6ebc3", ava: "#e6ebc3", instinct: "" },
-  사마의: { img: "/img/samaui.svg", card: "#dcd9ea", tile: "#dcd9ea", ava: "#dcd9ea", instinct: "" },
+  사마의: { img: "/img/samaui.png", card: "#dcd9ea", tile: "#dcd9ea", ava: "#dcd9ea", instinct: "" },
+  초선: { img: "/img/choseon.png", card: "#e1ccd5", tile: "#e1ccd5", ava: "#e1ccd5", instinct: "" },
+  조조: { img: "/img/jojo.png", card: "#dcd9ea", tile: "#dcd9ea", ava: "#dcd9ea", instinct: "" },
+  제갈량: { img: "/img/jegalryang.png", card: "#e6ebc3", tile: "#e6ebc3", ava: "#e6ebc3", instinct: "" },
+  // 아래 셋은 예전 결과(초선·조조·제갈량으로 바꾸기 전)에 남아 있는 이름
   원소: { img: "/img/wonso.svg", card: "#e9dfcd", tile: "#e9dfcd", ava: "#e9dfcd", instinct: "" },
   유비: { img: "/img/yubi.png", card: "#e6ebc3", tile: "#e6ebc3", ava: "#e6ebc3", instinct: "" },
   동탁: { img: "/img/dongtak.png", card: "#e1ccd5", tile: "#e1ccd5", ava: "#e1ccd5", instinct: "" },

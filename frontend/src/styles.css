@@ -287,13 +287,36 @@ img { display: block; }
 .few { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .top3 > .btn { margin-top: 20px; }
 .stock-list { padding: 4px 20px; }
-.stock-list .srow { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.stock-list .srow { padding: 14px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; text-align: left; cursor: pointer; }
+.stock-list .srow:active { background: var(--rose-soft); }
 .stock-list .srow:last-of-type { border-bottom: 0; }
 .stock-list .few { margin: 0 0 14px; }
 .stock-list .who b { display: flex; align-items: center; gap: 6px; }
 .stock-list .who b span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .new-badge { flex: none; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: 0; color: #5f6a1c; background: var(--green);
              border-radius: 5px; padding: 3px 5px; }
+/* 종목 상세 시트 */
+.stock-sheet { padding: 0 20px calc(20px + env(safe-area-inset-bottom)); max-height: 94vh; overflow-y: auto; }
+.stock-sheet .grip { margin: 12px auto 17px; flex: none; }
+.ss-head { display: flex; align-items: center; gap: 8px; padding: 0 5px 15px; }
+.ss-head b { display: block; font-size: 22px; font-weight: 700; line-height: 27px; color: var(--ink); }
+.ss-head small { display: block; font-size: 13px; color: var(--sub); margin-top: 4px; }
+.ss-price { padding: 15px 0; display: flex; flex-direction: column; gap: 3px; }
+.ss-price b { font-size: 34px; font-weight: 700; line-height: 41px; letter-spacing: -.68px; color: var(--ink); }
+.ss-price span { font-size: 15px; font-weight: 700; color: var(--sub); }
+.ss-price span.up { color: var(--up); }
+.ss-price span.down { color: var(--down); }
+.ss-chart { background: #fff; border-radius: 20px; padding: 14px 8px 12px; min-height: 270px; }
+.ss-chart-hd { display: flex; justify-content: space-between; align-items: center; padding: 0 13px; margin-bottom: 22px; }
+.ss-chart-hd b { font-size: 17px; font-weight: 700; color: var(--ink); }
+.ss-chart-hd small { font-size: 12px; font-weight: 600; color: var(--ink); }
+.ss-chart svg { display: block; }
+.ss-chart .mp-empty { padding: 70px 0; text-align: center; }
+.ss-dates { padding: 0 7px 0 47px; margin-top: 2px; font-size: 12px; }
+.ss-note { margin: 12px 0 0; text-align: center; font-size: 13px; color: var(--sub); }
+.ss-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+.btn.buy { background: var(--up); border-color: var(--up); color: #fff; font-weight: 700; }
+.btn.ghost { background: var(--track); border-color: var(--track-line); color: var(--ink); font-weight: 600; }
 /* 종목 구성 변경 내역 */
 .chg-title { margin: 24px 0 12px; font-size: 20px; font-weight: 700; color: var(--ink); }
 .chg { display: flex; flex-direction: column; gap: 15px; }

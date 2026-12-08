@@ -5,7 +5,7 @@ import { pct, won } from "../format";
 import type { HeroView } from "../types";
 import { HeroFace } from "./Hero";
 
-// Figma 'Re-design · Bad Move 컬러' · 영웅 상세 (영웅 확인 · 다른 영웅 → '자세히 보기')
+// Figma 'Re-design · Bad Move 컬러' · 영웅 상세: 홈 전체 영웅 순위에서 내 영웅이 아닌 영웅을 눌렀을 때
 //   영웅 카드 · 영웅 수익률 · 종목 유사도 TOP 3. 오른쪽 위 별 = 즐겨찾기
 export default function HeroDetail({ view, onBack, onAll, fav, onFav }: {
   view: HeroView;
@@ -86,7 +86,7 @@ export default function HeroDetail({ view, onBack, onAll, fav, onFav }: {
             </div>
           ))}
           <FewStocks character={t.character} n={view.portfolio.length} />
-          {view.portfolio.length > 3 && <button className="btn" onClick={onAll}>전체 보기</button>}
+          <button className="btn" onClick={onAll}>전체 보기</button>
         </div>
       </div>
       <Note />

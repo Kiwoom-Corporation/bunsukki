@@ -158,6 +158,18 @@ export interface CharactersResponse {
   ranking: RankingRow[];
 }
 
+// 종목 상세 시트 (GET /api/stocks/{code}): 최근 1년 일별 종가
+export interface StockDetail {
+  code: string;
+  name: string;
+  close: number;
+  prev: number;
+  change: number; // 전일 대비 (원)
+  pct: number; // 전일 대비 (%)
+  dates: string[]; // YYYY-MM-DD
+  closes: number[];
+}
+
 // 종목 구성 변경 내역 (GET /api/characters/{key}/changes): 바뀐 날만, 최신순
 export interface PortfolioChange {
   date: string; // YYYY-MM-DD

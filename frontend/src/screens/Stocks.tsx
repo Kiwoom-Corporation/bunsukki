@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { Chevron, FewStocks, Help, Note, StockLogo, TopBar } from "../components/bits";
-import type { ChangesResponse, HeroView } from "../types";
+import { won } from "../format";
+import type { ChangesResponse, HeroView, PortfolioStock, StockDetail } from "../types";
 
 // Figma 'Re-design · Bad Move 컬러' · 영웅 상세 · 종목 구성 (영웅 상세 → '전체 보기')
-//   전체: 지금 차트가 이 영웅 모양과 닮은 종목을 유사도순으로 (서버가 주는 TOP 10)
-//   종목 구성 변경 내역: 매일 스냅샷의 TOP 10 을 전날과 비교해 편입(+)·제외(−)를 달마다 보여 준다
+//   전체: 지금 차트가 이 영웅 모양으로 판정된(유사도 70 이상) 종목 전부, 유사도순. 종목을 누르면 종목 상세 시트
+//   종목 구성 변경 내역: 매일 스냅샷의 종목 구성을 전날과 비교해 편입(+)·제외(−)를 달마다 보여 준다
 export default function Stocks({ view, onBack }: { view: HeroView; onBack: () => void }) {
   const asof = view.portfolio[0]?.dates.slice(-1)[0] ?? "";
   const [res, setRes] = useState<ChangesResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [month, setMonth] = useState("");   // YYYY-MM
+  const [picked, setPicked] = useState<PortfolioStock | null>(null);   // 누른 종목 → 종목 상세 시트
 
   useEffect(() => {
     let live = true;
@@ -41,11 +43,11 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
   return (
     <section className="screen detail">
       <TopBar onBack={onBack}
-              title={<>종목 구성 <Help text={`${asof ? `${asof} 기준, ` : ""}최근 20거래일 차트가 ${view.character} 모양과 닮은 코스피200 종목이에요. 유사도가 높을수록 모양이 가까워요.`} /></>} />
+              title={<>종목 구성 <Help text={`${asof ? `${asof} 기준, ` : ""}최근 20거래일 차트가 ${view.character} 모양과 닮은 코스피200 종목 중 유사도 70 이상을 모두 보여 줘요. 종목을 누르면 1년 종가를 볼 수 있어요.`} /></>} />
       <div className="title-row"><b>전체</b><small>유사도순</small></div>
       <div className="list-card stock-list">
         {view.portfolio.map((p) => (
-          <div className="srow" key={p.code}>
+          <button className="srow" key={p.code} onClick={() => setPicked(p)}>
             <span className="rk">{p.rank}</span>
             <StockLogo name={p.name} code={p.code} size={40} />
             <span className="who">
@@ -53,7 +55,7 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
               <small>KOSPI · {p.code}</small>
             </span>
             <span className="val">{Number.isFinite(p.score) ? `${p.score.toFixed(1)}%` : "-"}</span>
-          </div>
+          </button>
         ))}
         <FewStocks character={view.character} n={view.portfolio.length} />
       </div>
@@ -91,6 +93,94 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
         )}
       </div>
       <Note />
+      {picked && <StockSheet stock={picked} onClose={() => setPicked(null)} />}
     </section>
+  );
+}
+
+// Figma '종목 구성 · 종목 상세 시트': 종목 · 종가 · 전일 대비 · 1년 종가 추이 · 매수하기 / 닫기
+function StockSheet({ stock, onClose }: { stock: PortfolioStock; onClose: () => void }) {
+  const [d, setD] = useState<StockDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [buyNote, setBuyNote] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.stock(stock.code).then((r) => live && setD(r)).catch(() => live && setFailed(true));
+    return () => { live = false; };
+  }, [stock.code]);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", esc);
+    };
+  }, [onClose]);
+
+  const close = d?.close ?? stock.close;
+  const dir = d ? (d.change > 0 ? "up" : d.change < 0 ? "down" : "") : "";
+  return (
+    <div className="sheet-dim" onClick={onClose}>
+      <div className="sheet stock-sheet" role="dialog" aria-modal="true" aria-label={`${stock.name} 종목 상세`} onClick={(e) => e.stopPropagation()}>
+        <i className="grip" aria-hidden />
+        <div className="ss-head">
+          <StockLogo name={stock.name} code={stock.code} size={34} />
+          <div><b>{stock.name}</b><small>KOSPI · {stock.code}</small></div>
+        </div>
+        <hr className="divider" />
+        <div className="ss-price">
+          <b>{won(close)}</b>
+          {d && (
+            <span className={dir}>
+              {d.change > 0 ? "▲" : d.change < 0 ? "▼" : "–"} {won(Math.abs(d.change))} ({d.pct > 0 ? "+" : d.pct < 0 ? "−" : ""}{Math.abs(d.pct).toFixed(2)}%)
+            </span>
+          )}
+        </div>
+        <div className="ss-chart">
+          <div className="ss-chart-hd"><b>종가 추이</b><small>1년</small></div>
+          {d ? <YearChart d={d} /> : <p className="mp-empty">{failed ? "시세를 불러오지 못했어요" : "시세를 불러오고 있어요"}</p>}
+        </div>
+        {buyNote && <p className="ss-note" role="status">매수 주문은 아직 연결되지 않았어요</p>}
+        <div className="ss-btns">
+          <button className="btn buy" onClick={() => setBuyNote(true)}>매수하기</button>
+          <button className="btn ghost" onClick={onClose}>닫기</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 1년 일별 종가: 왼쪽 가격 눈금 · 파란 선과 옅은 면 · 마지막 점 · 아래 시작/끝 날짜
+function YearChart({ d }: { d: StockDetail }) {
+  const W = 384, H = 178, L = 47, R = 377, T = 12, B = 168;
+  const v = d.closes;
+  const lo = Math.min(...v), hi = Math.max(...v);
+  const raw = (hi - lo || hi || 1) / 5;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) ?? raw;
+  const y0 = Math.floor(lo / step) * step, y1 = Math.ceil(hi / step) * step || y0 + step;
+  const ticks: number[] = [];
+  for (let t = y0 + step; t <= y1 + 1e-9; t += step) ticks.push(t);
+  const X = (i: number) => L + ((R - L) * i) / Math.max(1, v.length - 1);
+  const Y = (p: number) => B - ((p - y0) / (y1 - y0 || 1)) * (B - T);
+  const pts = v.map((p, i) => `${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join(" ");
+  const last = v.length - 1;
+  return (
+    <>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${d.name} 최근 1년 종가`}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={L} x2={R} y1={Y(t)} y2={Y(t)} stroke="#e5e2db" />
+            <text x={41} y={Y(t) + 4} textAnchor="end" className="axis" style={{ fontSize: 11 }}>{Math.round(t).toLocaleString("ko-KR")}</text>
+          </g>
+        ))}
+        <polygon points={`${L},${B} ${pts} ${R},${B}`} fill="rgba(49,130,246,.12)" />
+        <polyline points={pts} fill="none" stroke="#3182f6" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={X(last)} cy={Y(v[last])} r="3" fill="#3182f6" />
+      </svg>
+      <div className="axis-row ss-dates"><span>{d.dates[0].replaceAll("-", ".")}</span><span>{d.dates[last].replaceAll("-", ".")}</span></div>
+    </>
   );
 }
