@@ -240,14 +240,22 @@ img { display: block; }
 .pill-btn svg { width: 14px; height: 14px; fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .pill-btn.on svg { fill: var(--star); stroke: var(--star); }
 /* 말풍선 안내 (즐겨찾기 권유) */
-.coach { position: absolute; z-index: 3; bottom: calc(100% + 9px); left: 50%; transform: translateX(-62%); width: 243px; padding: 9px 12px 10px;
+.coach { position: absolute; z-index: 3; bottom: calc(100% + 9px); left: calc(50% - 151px); width: 243px; padding: 9px 12px 10px;
          background: var(--pink); border: 1px solid var(--primary); border-radius: 12px; text-align: center; color: var(--primary);
-         cursor: pointer; font: inherit; animation: cc-pop .2s ease-out; }
+         cursor: pointer; font: inherit; transform-origin: 99px calc(100% + 6px);
+         animation: boing-in .65s cubic-bezier(.3, 1.4, .5, 1) .5s both, boing 1.7s ease-in-out 1.3s infinite; }
+/* 띠용띠용: 꼬리 끝을 축으로 튀어나온 뒤, 통통 튀며 눌렸다 늘어났다 */
+@keyframes boing-in { 0% { transform: scale(0); opacity: 0; } 45% { transform: scale(1.16); opacity: 1; } 65% { transform: scale(.93); }
+                      82% { transform: scale(1.05); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes boing { 0%, 60%, 100% { transform: translateY(0) scale(1, 1); } 12% { transform: translateY(-8px) scale(.96, 1.05); }
+                   24% { transform: translateY(0) scale(1.06, .93); } 36% { transform: translateY(-4px) scale(.98, 1.03); }
+                   48% { transform: translateY(0) scale(1.03, .97); } }
+@media (prefers-reduced-motion: reduce) { .coach { animation: none; } }
 .coach b { display: block; font-size: 14px; font-weight: 500; }
 .coach small { display: block; font-size: 12px; }
-.coach::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: var(--pink);
+.coach::after { content: ""; position: absolute; left: 99px; bottom: -6px; width: 10px; height: 10px; background: var(--pink);
                 border-right: 1px solid var(--primary); border-bottom: 1px solid var(--primary); transform: translateX(-50%) rotate(45deg); }
-.coach.right { bottom: auto; top: calc(100% + 4px); left: auto; right: 0; transform: none; }
+.coach.right { bottom: auto; top: calc(100% + 8px); left: auto; right: -4px; transform-origin: calc(100% - 19px) -6px; }
 .coach.right::after { left: auto; right: 14px; bottom: auto; top: -6px; transform: rotate(-135deg); }
 .sec { margin-bottom: 32px; }
 

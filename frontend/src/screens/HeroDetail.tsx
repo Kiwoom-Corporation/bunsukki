@@ -26,12 +26,13 @@ export default function HeroDetail({ view, onBack, fav, onFav }: {
       <TopBar title="영웅 상세" onBack={onBack}
               right={
                 <span className="fav-wrap">
-                  <button className={`fav ${fav ? "on" : ""}`} aria-pressed={fav} aria-label="즐겨찾기" onClick={onFav}>
+                  <button className={`fav ${fav ? "on" : ""}`} aria-pressed={fav} aria-label="즐겨찾기"
+                          onClick={() => { setCoach(false); onFav(); }}>
                     <svg viewBox="0 0 24 24" aria-hidden>
                       <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
                     </svg>
                   </button>
-                  {coach && !fav && (
+                  {coach && (
                     <button className="coach right" onClick={() => setCoach(false)}>
                       <b>관심 있는 영웅을 저장해 보세요!</b>
                       <small>순위 변동과 수익률 소식을 알려드려요.</small>

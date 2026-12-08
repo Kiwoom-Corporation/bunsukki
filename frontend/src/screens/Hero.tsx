@@ -15,7 +15,7 @@ export default function Hero({ data, fav, onFav, onExit, onMore, onRanking }: {
 }) {
   const t = data.hero.type;
   const acc = data.account;
-  const [coach, setCoach] = useState(true);   // 즐겨찾기 안내 말풍선 (누르면 닫힘)
+  const [coach, setCoach] = useState(true);   // 즐겨찾기 안내 말풍선: 화면에 들어오면 뜨고, 말풍선이나 별을 누르면 사라진다
 
   const share = async () => {
     const text = `나의 매매 성향은 '${t.character}형' — ${t.title} (영웅본색)`;
@@ -44,14 +44,15 @@ export default function Hero({ data, fav, onFav, onExit, onMore, onRanking }: {
       <FlipCard t={t} back={(ink) => <Evidence data={data} ink={ink} />} />
 
       <div className="pills-wrap">
-        {coach && !fav && (
-          <button className="coach" onClick={() => setCoach(false)}>
+        {coach && (
+          <button className="coach" onClick={() => setCoach(false)} aria-label="안내 닫기">
             <b>관심 있는 영웅을 저장해 보세요!</b>
             <small>순위 변동과 수익률 소식을 알려드려요.</small>
           </button>
         )}
         <div className="pills">
-          <button className={`pill-btn ${fav ? "on" : ""}`} aria-pressed={fav} aria-label="즐겨찾기" onClick={onFav}>
+          <button className={`pill-btn ${fav ? "on" : ""}`} aria-pressed={fav} aria-label="즐겨찾기"
+                  onClick={() => { setCoach(false); onFav(); }}>
             <svg viewBox="0 0 24 24" aria-hidden>
               <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" />
             </svg>
