@@ -321,14 +321,33 @@ img { display: block; }
 .chg { display: flex; flex-direction: column; gap: 15px; }
 .chg-nav { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 4px; }
 .chg-nav b { font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
-.chg-date { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-.chg-date i { width: 0; height: 0; border: 5px solid transparent; border-top: 6px solid var(--muted); border-bottom: 0; }
-.chg-date select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.chg-date { display: inline-flex; }
+.chg-nav { position: relative; }
+.chg-nav.open { margin-bottom: 342px; }   /* 달력이 열린 동안 그만큼 자리를 비워 아래 목록을 밀어낸다 */
+.chg-nav .chg-pick { display: inline-flex; align-items: center; gap: 8px; padding: 6px 4px; margin: -6px -4px; border: 0; background: none; font: inherit; color: inherit; }
+.chg-pick i { width: 0; height: 0; border: 5px solid transparent; border-top: 6px solid var(--muted); border-bottom: 0; }
+/* 날짜 달력 */
+.cal { position: absolute; z-index: 9; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); width: 292px; padding: 14px 14px 12px;
+       background: #fff; border: 1px solid var(--primary); border-radius: 16px; box-shadow: 2px 2px 0 #000; animation: cc-pop .14s ease-out; scroll-margin: 16px; }
+.cal-hd { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 10px; }
+.cal-hd b { font-size: 15px; font-weight: 700; color: var(--ink); }
+.cal-hd button { border: 0; background: none; padding: 8px; margin: -8px; display: inline-flex; color: var(--ink); }
+.cal-hd button.prev svg { transform: rotate(180deg); }
+.cal-hd button:disabled { opacity: .2; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; justify-items: center; }
+.cal-grid .wk { font-size: 11px; color: var(--muted); height: 24px; line-height: 24px; }
+.cal-grid .blank { height: 34px; }
+.cal-grid button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; font: inherit; font-size: 13px; color: var(--ink);
+                   font-variant-numeric: tabular-nums; }
+.cal-grid button:disabled { color: #c9c4bc; }
+.cal-grid button.has { background: var(--pink); font-weight: 600; }
+.cal-grid button.on { background: var(--primary); color: var(--on-primary); font-weight: 700; }
+.cal p { margin: 10px 0 0; text-align: center; font-size: 11px; color: var(--muted); }
 .stock-list > .btn { margin: 14px 0 16px; }
-.chg-nav button { border: 0; background: none; padding: 8px; margin: -8px; display: inline-flex; color: var(--ink); }
-.chg-nav button svg { width: 6px; height: 12px; }
-.chg-nav button.prev svg { transform: rotate(180deg); }
-.chg-nav button:disabled { opacity: .2; }
+.chg-nav > button { border: 0; background: none; padding: 8px; margin: -8px; display: inline-flex; color: var(--ink); }
+.chg-nav > button svg { width: 6px; height: 12px; }
+.chg-nav > button.prev svg { transform: rotate(180deg); }
+.chg-nav > button:disabled { opacity: .2; }
 .chg time { font-size: 12px; color: #77717c; }
 .chg ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .chg li { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: var(--primary); }

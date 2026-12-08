@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { Chevron, FewStocks, Help, Note, StockLogo, TopBar } from "../components/bits";
 import { won } from "../format";
@@ -12,6 +12,16 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
   const [res, setRes] = useState<ChangesResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [day, setDay] = useState(0);        // 변경 내역에서 보고 있는 날 (0 = 가장 최근에 바뀐 날)
+  const [cal, setCal] = useState(false);    // 날짜 달력 열림
+  const calRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!cal) return;
+    const out = (e: Event) => { if (!calRef.current?.contains(e.target as Node)) setCal(false); };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setCal(false);
+    document.addEventListener("pointerdown", out);
+    window.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", out); window.removeEventListener("keydown", esc); };
+  }, [cal]);
   const [all, setAll] = useState(false);    // 전체 보기 (처음에는 유사도 상위 10종목)
   const [picked, setPicked] = useState<PortfolioStock | null>(null);   // 누른 종목 → 종목 상세 시트
 
@@ -69,16 +79,19 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
           <p className="mp-empty">아직 바뀐 적이 없어요. 매일 장 마감 뒤 전날과 비교해 쌓여요</p>
         ) : (
           <>
-            {/* ‹ 날짜 ▾ › : 종목 구성이 바뀐 날만 하루씩 넘긴다. 날짜를 누르면 바로 고를 수 있다 */}
-            <div className="chg-nav">
+            {/* ‹ 날짜 ▾ › : 종목 구성이 바뀐 날만 하루씩 넘긴다. 날짜를 누르면 달력에서 바로 고를 수 있다 */}
+            <div className={`chg-nav ${cal ? "open" : ""}`}>
               <button className="prev" onClick={() => setDay(day + 1)} disabled={day >= changes.length - 1} aria-label="이전 날"><Chevron /></button>
-              <label className="chg-date">
-                <b>{cur.date.replaceAll("-", ".")}</b>
-                <i aria-hidden />
-                <select value={day} onChange={(e) => setDay(Number(e.target.value))} aria-label="날짜 고르기">
-                  {changes.map((c, i) => <option key={c.date} value={i}>{c.date.replaceAll("-", ".")}</option>)}
-                </select>
-              </label>
+              <span className="chg-date" ref={calRef}>
+                <button className="chg-pick" onClick={() => setCal(!cal)} aria-haspopup="dialog" aria-expanded={cal}>
+                  <b>{cur.date.replaceAll("-", ".")}</b>
+                  <i aria-hidden />
+                </button>
+                {cal && (
+                  <Calendar days={changes.map((c) => c.date)} value={cur.date}
+                            onPick={(d) => { setDay(changes.findIndex((c) => c.date === d)); setCal(false); }} />
+                )}
+              </span>
               <button onClick={() => setDay(day - 1)} disabled={day <= 0} aria-label="다음 날"><Chevron /></button>
             </div>
             <ul>
@@ -91,6 +104,45 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
       <Note />
       {picked && <StockSheet stock={picked} onClose={() => setPicked(null)} />}
     </section>
+  );
+}
+
+// 변경 내역 날짜 달력: 종목 구성이 바뀐 날만 누를 수 있다 (나머지 날은 흐리게). 달은 내역이 있는 범위 안에서만 넘긴다.
+function Calendar({ days, value, onPick }: { days: string[]; value: string; onPick: (d: string) => void }) {
+  const [ym, setYm] = useState(value.slice(0, 7));
+  const has = new Set(days);
+  const months = [...new Set(days.map((d) => d.slice(0, 7)))].sort();
+  const [y, m] = ym.split("-").map(Number);
+  const first = new Date(y, m - 1, 1).getDay();            // 1일의 요일 (0 = 일)
+  const count = new Date(y, m, 0).getDate();
+  const move = (d: number) => {
+    const t = new Date(y, m - 1 + d, 1);
+    setYm(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`);
+  };
+  const cells: (number | null)[] = [...Array(first).fill(null), ...Array.from({ length: count }, (_, i) => i + 1)];
+  while (cells.length < 42) cells.push(null);              // 항상 6줄: 달이 바뀌어도 달력 높이가 같게
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, []);
+  return (
+    <div className="cal" role="dialog" aria-label="날짜 고르기" ref={box}>
+      <div className="cal-hd">
+        <button className="prev" onClick={() => move(-1)} disabled={ym <= months[0]} aria-label="이전 달"><Chevron /></button>
+        <b>{y}년 {m}월</b>
+        <button onClick={() => move(1)} disabled={ym >= months[months.length - 1]} aria-label="다음 달"><Chevron /></button>
+      </div>
+      <div className="cal-grid">
+        {["일", "월", "화", "수", "목", "금", "토"].map((w) => <span key={w} className="wk">{w}</span>)}
+        {cells.map((d, i) => {
+          if (d == null) return <span key={`e${i}`} className="blank" />;
+          const iso = `${ym}-${String(d).padStart(2, "0")}`;
+          return (
+            <button key={iso} disabled={!has.has(iso)} className={iso === value ? "on" : has.has(iso) ? "has" : ""}
+                    aria-pressed={iso === value} onClick={() => onPick(iso)}>{d}</button>
+          );
+        })}
+      </div>
+      <p>색이 있는 날에 종목 구성이 바뀌었어요</p>
+    </div>
   );
 }
 
