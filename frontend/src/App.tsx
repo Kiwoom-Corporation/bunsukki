@@ -52,7 +52,7 @@ export default function App() {
   const [favPick, setFavPick] = useState<string[] | null>(loadFavs);   // null = 아직 고른 적 없음 → 내 영웅들
   const [read, setRead] = useState<Set<string>>(() => new Set(loadRead()));
 
-  // 전에 연결한 계좌가 있으면 결과를 다시 불러와 순위/홈부터
+  // 전에 연결한 계좌가 있으면 결과를 다시 불러온다. 첫 화면은 항상 랜딩 (홈·마이페이지는 랜딩의 '마이페이지 ›'로)
   useEffect(() => {
     const ids = loadIds();
     if (!ids.length) return;
@@ -61,7 +61,6 @@ export default function App() {
       if (!ok.length) return;
       setAccounts(ok);
       setCurrent(ok[0].id);
-      setScreen((s) => (s === "landing" ? "ranking" : s));
     });
   }, []);
 
