@@ -231,13 +231,13 @@ export default function CandleChart({ data, side, height = 210, active, onTap, o
     onTap?.(regionAt(xAt(e.clientX)));
   };
 
-  // 날짜 눈금: 달이 바뀌는 첫 거래일 (1월은 연도까지)
+  // 날짜 눈금: 달이 바뀌는 첫 거래일, 항상 연도.월 (예: 2026.07)
   const months: { i: number; label: string }[] = [];
   data.dates.forEach((d, i) => {
     if (i === 0 || d.slice(0, 7) === data.dates[i - 1].slice(0, 7)) return;
     const [y, m] = d.split("-");
-    const label = m === "01" ? `${y}.01` : `${Number(m)}월`;
-    if (!months.length || X(i) - X(months[months.length - 1].i) > 34) months.push({ i, label });
+    const label = `${y}.${m}`;                          // 항상 연도까지 (예: 2026.07)
+    if (!months.length || X(i) - X(months[months.length - 1].i) > 46) months.push({ i, label });
   });
 
   // 가로 기준선의 가격 글씨: 매매일이 화면에 있으면 그 바로 왼쪽, 아니면 보이는 화면의 오른쪽 끝
