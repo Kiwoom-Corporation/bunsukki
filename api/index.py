@@ -49,8 +49,10 @@ def _summary(row: dict) -> dict:
     t = r["hero"]["type"]
     key = row.get("sample_key")
     s = SAMPLES.get(key, {})
-    return {"id": key or row["id"], "broker": row.get("broker") or r["account"]["broker"],
-            "label": row.get("label") or r["account"]["label"], "masked": s.get("masked") or r["account"]["masked"],
+    # 시연 계좌의 표시 이름은 저장된 결과가 아니라 SAMPLES 설정을 따른다 (이름을 바꾸면 배치 없이 바로 반영)
+    return {"id": key or row["id"], "broker": s.get("broker") or row.get("broker") or r["account"]["broker"],
+            "label": s.get("label") or row.get("label") or r["account"]["label"],
+            "masked": s.get("masked") or r["account"]["masked"],
             "asof": r["asof"], "character": t["character"], "type": t["name"], "rank": t["rank"], "ret": t["ret"]}
 
 
@@ -70,7 +72,12 @@ def get_analysis(aid: str):
     row = store.get_analysis(aid)
     if not row:
         raise HTTPException(404, "분석 결과를 찾을 수 없어요")
-    return {"id": row.get("sample_key") or row["id"], "result": row["result"]}
+    result = row["result"]
+    s = SAMPLES.get(row.get("sample_key"))
+    if s:                                      # 시연 계좌: 증권사·계좌명·끝자리는 SAMPLES 설정대로 보여 준다
+        result = {**result, "account": {**result.get("account", {}), "broker": s["broker"], "label": s["label"],
+                                        "masked": s["masked"]}}
+    return {"id": row.get("sample_key") or row["id"], "result": result}
 
 
 @app.post("/api/analyze")
