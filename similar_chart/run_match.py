@@ -82,7 +82,8 @@ def to_json(res: dict, names: dict, user: str, source: str) -> dict:
                        "closes": [_r(v, 0) for v in p["closes"]], "dates": [f"{d:%m.%d}" for d in p["dates"]],
                        "line": [_r(v, 3) for v in res["candidates"][p["code"]]["line"]["z"]]}
                       for i, p in enumerate(res["portfolio"])],
-        "ranking": [{"rank": i + 1, **_shape_info(r["key"]), "ret": _r(r["ret"] * 100, 2),
+        "ranking": [{"rank": None if r["ret"] is None else i + 1, **_shape_info(r["key"]),
+                     "ret": None if r["ret"] is None else _r(r["ret"] * 100, 2),
                      "start": f"{r['start']:%Y-%m-%d}", "end": f"{r['end']:%Y-%m-%d}",
                      "dates": [f"{d:%m.%d}" for d in r["dates"]], "series": [_r(v * 100, 2) for v in r["series"]],
                      "holdings": [{"code": h["code"], "name": nm(h["code"]), "score": _r(h["score"]),
@@ -117,7 +118,8 @@ def write_report(j: dict, path: Path) -> None:
           "20거래일 전 선으로 짠 캐릭터 포트폴리오(3종목 같은 비중)를 지금까지 들고 있었을 때.", "",
           "| 순위 | 캐릭터 | 형 | 수익률 | 종목 |", "|---|---|---|---|---|"]
     L += [f"| {r['rank']} | {r['character']} | {r['name']} | {r['ret']:+.2f}% | "
-          + ", ".join(f"{h['name']} {h['ret']:+.1f}%" for h in r["holdings"]) + " |" for r in rk]
+          + ", ".join(f"{h['name']} {h['ret']:+.1f}%" for h in r["holdings"]) + " |" if r["ret"] is not None else
+          f"| - | {r['character']} | {r['name']} | 순위 없음 | 그날 이 모양이던 종목 없음 |" for r in rk]
     L += ["", f"## 내 매수와 닮은 종목 (지금 {t['name']} 선을 그리는 코스피200)" +
           ("" if j["picks_same_type"] else " ※ 지금 같은 형인 종목이 없어 형 상관없이 유사도 순"), "",
           "| 순위 | 종목 | 유사도 | 지금 형 | 가장 닮은 내 매수 |", "|---|---|---|---|---|"]
@@ -314,7 +316,7 @@ def main():
     for r in j["type_table"]:
         print(f"   {r['character']:<4} {r['name']:<10} {r['n']:>3}건 {r['share']:>5}%")
     print(f"이 유형과 맞는 종목({t['character']} 포트폴리오):", ", ".join(f"{p['name']}({p['score']})" for p in j["portfolio"][:3]))
-    print("지난 20거래일 캐릭터 수익률 순위:", " > ".join(f"{r['character']} {r['ret']:+.2f}%" for r in j["ranking"]))
+    print("지난 20거래일 캐릭터 수익률 순위:", " > ".join(f"{r['character']} {r['ret']:+.2f}%" if r["ret"] is not None else f"{r['character']} 순위 없음" for r in j["ranking"]))
     print(f"결과 → {out}")
     print(f"화면 → {page}  (브라우저로 열기)")
 

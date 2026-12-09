@@ -41,7 +41,7 @@ export default function Ranking({ accounts, ranking, asof, favs, unread, onOpen,
                 <div><b>{t.character}</b><small>{hero(t.character).instinct || t.name}</small></div>
                 <span className={`v ${upDown(r?.ret)}`}>{pct(r?.ret)}</span>
               </div>
-              <div className="f">전체 영웅 {ranking.length} 명 중 <b>{r?.rank ?? "-"} 위</b></div>
+              <div className="f">{r?.rank != null ? <>전체 영웅 {ranking.length} 명 중 <b>{r.rank} 위</b></> : <b>순위 없음</b>}</div>
             </button>
           );
         })}
@@ -62,9 +62,9 @@ export default function Ranking({ accounts, ranking, asof, favs, unread, onOpen,
         {ranking.map((r) => {
           const on = favs.includes(r.key);
           return (
-            <div className={`lr ${r.rank <= 3 ? "top" : ""}`} key={r.key} role="button" tabIndex={0} onClick={() => onPick(r.key)}
+            <div className={`lr ${r.rank != null && r.rank <= 3 ? "top" : ""}`} key={r.key} role="button" tabIndex={0} onClick={() => onPick(r.key)}
                  onKeyDown={(e) => { if (e.key === "Enter") onPick(r.key); }}>
-              <span className="n">{r.rank}</span>
+              <span className="n">{r.rank ?? "–"}</span>
               <Avatar character={r.character} face />
               <div>
                 <b>
@@ -76,7 +76,7 @@ export default function Ranking({ accounts, ranking, asof, favs, unread, onOpen,
                 </b>
                 <small>{hero(r.character).instinct || r.name}</small>
               </div>
-              <span className={`v ${upDown(r.ret)}`}>{pct(r.ret)}</span>
+              <span className={`v ${upDown(r.ret)}`}>{r.rank != null ? pct(r.ret) : "순위 없음"}</span>
             </div>
           );
         })}

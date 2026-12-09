@@ -458,7 +458,9 @@ def build_snapshot(store: Store, asof: str | None = None, top_n: int | None = No
                            "amp": _f(cd["line"]["amp"], 4), "shape": cd["shape"]["key"]}
                        for c, cd in cands.items()},
         "portfolios": {k: [port_row(i, p) for i, p in enumerate(rows)] for k, rows in ports.items()},
-        "ranking": [{"rank": i + 1, **_shape(r["key"]), "ret": _f(r["ret"] * 100, 2),
+        # 20거래일 전에 그 형이던 종목이 없는 형은 rank=None, ret=None (화면에서 '순위 없음')
+        "ranking": [{"rank": None if r["ret"] is None else i + 1, **_shape(r["key"]),
+                     "ret": None if r["ret"] is None else _f(r["ret"] * 100, 2),
                      "start": _d(r["start"]), "end": _d(r["end"]),
                      "dates": [x.strftime("%m.%d") for x in r["dates"]],
                      "series": [_f(v * 100, 2) for v in r["series"]],

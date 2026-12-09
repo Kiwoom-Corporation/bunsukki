@@ -91,10 +91,11 @@ export function HeroSections({ character, row, total, portfolio, onRanking, onMo
           <h3 className="sec-title">영웅 순위 <Help text="이 영웅 모양이던 종목을 20거래일 전에 같은 비중으로 샀을 때의 수익률 순위예요" /></h3>
           <div className="card stack">
             <div className="rt-row">
-              <span className="n">{row.rank}</span>
+              <span className="n">{row.rank ?? "–"}</span>
               <Avatar character={row.character} />
-              <span className="who"><b>{row.character}</b><small>전체 영웅 {total}명 중 {row.rank}위</small></span>
-              <span className={`r ${upDown(row.ret)}`}>{pct(row.ret)}</span>
+              <span className="who"><b>{row.character}</b>
+                <small>{row.rank != null ? `전체 영웅 ${total}명 중 ${row.rank}위` : `${row.start.slice(5).replace("-", ".")}에 이 모양이던 종목이 없어요`}</small></span>
+              <span className={`r ${upDown(row.ret)}`}>{row.rank != null ? pct(row.ret) : "순위 없음"}</span>
             </div>
             {onRanking && <button className="btn" onClick={onRanking}>전체 순위 확인하기</button>}
           </div>

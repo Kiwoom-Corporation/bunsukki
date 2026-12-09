@@ -22,12 +22,18 @@ export default function MatchStocks({ view, onBack }: { view: HeroView; onBack: 
             <img src={h.img} alt={t.character} />
           </div>
           <div className="tile stat">
-            <div><span className="lb">20거래일 수익률 순위</span><b>{mine?.rank ?? "-"}위</b></div>
+            <div><span className="lb">20거래일 수익률 순위</span><b>{mine?.rank != null ? `${mine.rank}위` : "순위 없음"}</b></div>
             <div><span className="lb">20거래일 수익률</span><b className={upDown(mine?.ret)}>{pct(mine?.ret, 2, false)}</b></div>
           </div>
         </div>
 
-        {mine && (
+        {mine && mine.ret == null && (
+          <div className="card">
+            <div className="hd"><b>영웅 수익률</b><small>20거래일 기준</small></div>
+            <p className="caption">{mine.start.slice(5).replace("-", ".")}에 이 모양이던 종목이 없어요</p>
+          </div>
+        )}
+        {mine && mine.ret != null && (
           <div className="card">
             <div className="hd"><b>영웅 수익률</b><small>20거래일 기준</small></div>
             <div className={`big ${up ? "upd" : "down"}`}>{pct(mine.ret)}</div>
@@ -37,7 +43,7 @@ export default function MatchStocks({ view, onBack }: { view: HeroView; onBack: 
               <div className="axis-row"><span>{mine.dates[0]}</span><span>{mine.dates[mine.dates.length - 1]}</span></div>
             </div>
             <p className="caption">
-              {mine.start.slice(5).replace("-", ".")}에 {t.character} 모양이던 3종목(
+              {mine.start.slice(5).replace("-", ".")}에 {t.character} 모양이던 {mine.holdings.length}종목(
               {mine.holdings.map((x) => x.name).join(", ")})을 그날 같은 비중으로 샀다면
             </p>
           </div>

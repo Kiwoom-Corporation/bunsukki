@@ -84,8 +84,8 @@ export interface PortfolioStock {
 }
 
 export interface RankingRow extends ShapeRef {
-  rank: number;
-  ret: number; // % (예: 11.01)
+  rank: number | null; // 20거래일 전에 그 형이던 종목이 없으면 null (순위 없음, 목록 맨 아래)
+  ret: number | null; // % (예: 11.01). 순위 없음이면 null, 이때 holdings · series 는 빈 배열
   start: string;
   end: string;
   dates: string[];
@@ -101,8 +101,8 @@ export interface HeroType extends ShapeRef {
   share: number;
   total: number;
   unclassified?: number; // 어느 형과도 충분히 닮지 않은 매수 수 (total 에 포함)
-  rank: number;
-  ret: number;
+  rank: number | null;
+  ret: number | null;
 }
 
 export interface AnalysisResult {
@@ -144,8 +144,8 @@ export interface SampleAccount {
   asof: string;
   character: string;
   type: string;
-  rank: number;
-  ret: number;
+  rank: number | null;
+  ret: number | null;
 }
 
 export interface Account {

@@ -411,36 +411,29 @@ def analyze_user(trades: pd.DataFrame, prices: dict[str, pd.DataFrame], candidat
 # ════════════════════════════════════════════════════════════════════
 @dataclass(frozen=True)
 class PortfolioConfig:
-    size: int = 3               # 그 형이 한 종목도 없던 날, 수익률 계산에 대신 쓰는 종목 수
+    size: int = 3               # type_portfolios 에 개수를 안 줬을 때 형마다 보여 주는 종목 수
     hold: int = 20              # 수익률 순위: 지난 20거래일
 
 
 PORTFOLIO = PortfolioConfig()
 
 
-def type_portfolios(cands: dict, n: int | None = None, never_empty: bool = False) -> dict[str, list[dict]]:
-    """형마다 그 형으로 판정된 종목을 템플릿 상관 순으로 n개까지 (same_type=True). 모자라도 채우지 않는다.
-    never_empty=True (수익률 순위용): 한 종목도 없는 형은 순위를 매길 수 없으므로, 기준에 못 미쳤지만
-    가장 닮은 형이 이 형인 종목 → 추세와 상관없이 템플릿 상관이 높은 종목 순으로 n개를 채운다 (same_type=False)."""
+def type_portfolios(cands: dict, n: int | None = None) -> dict[str, list[dict]]:
+    """형마다 그 형으로 판정된 종목을 템플릿 상관 순으로 n개까지 (same_type=True). 모자라도, 한 종목도 없어도 채우지 않는다."""
     n = n or PORTFOLIO.size
     out = {}
     for s in SHAPES:
         rows = [{"code": code, "score": cd["shape"]["fit"], "same_type": True}
                 for code, cd in cands.items() if cd["shape"]["key"] == s.key]
         rows.sort(key=lambda r: r["score"], reverse=True)
-        if not rows and never_empty:
-            T = _TEMPLATES[s.key]
-            rest = [{"code": code, "score": max(float(T @ cd["line"]["z"] / len(T)), 0.0) * 100, "same_type": False,
-                     "_near": cd["shape"]["key"] == NONE and cd["shape"]["best"] == s.key} for code, cd in cands.items()]
-            rest.sort(key=lambda r: (r["_near"], r["score"]), reverse=True)
-            rows = [{k: v for k, v in r.items() if k != "_near"} for r in rest]
         out[s.key] = rows[:n]
     return out
 
 
 def character_ranking(prices: dict[str, pd.DataFrame], codes, asof: pd.Timestamp,
                       cfg: PortfolioConfig | None = None) -> list[dict]:
-    """반환: 수익률 높은 순 [{key, ret, start, end, holdings:[{code, score, ret}]}]. holdings = 그날 그 형이던 종목 전부 (유사도순)"""
+    """반환: 수익률 높은 순 [{key, ret, start, end, holdings:[{code, score, ret}]}]. holdings = 그날 그 형이던 종목 전부 (유사도순)
+    그날 그 형이던 종목이 없는 형은 ret=None, holdings=[], series=[] 로 맨 뒤에 둔다 (순위 없음)."""
     cfg = cfg or PORTFOLIO
     codes = [c for c in codes if c in prices and asof in prices[c].index]
     cal = max((prices[c].index for c in codes), key=len)          # 거래일 달력
@@ -450,11 +443,12 @@ def character_ranking(prices: dict[str, pd.DataFrame], codes, asof: pd.Timestamp
     days = cal[cal >= start]                                       # start ~ asof (hold+1일)
     out = []
     # 영웅 수익률 = 20거래일 전에 그 형으로 판정된 종목 '전부'를 같은 비중으로 산 결과.
-    #   그날 그 형이 한 종목도 없으면 순위를 매길 수 없으니, 가장 닮은 cfg.size 종목으로 대신한다 (same_type=False).
+    #   그날 그 형이 한 종목도 없으면 다른 종목으로 대신하지 않고 순위에서 뺀다 (2026-12-09: 유사도 기준에 못 미친 종목으로 채우던 규칙 삭제).
     full = type_portfolios(cands, len(cands) or 1)
-    fallback = type_portfolios(cands, cfg.size, never_empty=True)
-    for key in fallback:
-        rows = full[key] or fallback[key]
+    for key, rows in full.items():
+        if not rows:
+            out.append({"key": key, "ret": None, "start": start, "end": asof, "holdings": [], "dates": list(days), "series": []})
+            continue
         hold, rel = [], []
         for r in rows:
             px = prices[r["code"]]["close"].reindex(days).ffill()
@@ -463,7 +457,7 @@ def character_ranking(prices: dict[str, pd.DataFrame], codes, asof: pd.Timestamp
         series = np.mean(rel, axis=0) - 1                          # 같은 비중으로 산 포트폴리오의 누적 수익률
         out.append({"key": key, "ret": float(series[-1]), "start": start, "end": asof, "holdings": hold,
                     "dates": list(days), "series": series.tolist()})
-    return sorted(out, key=lambda r: r["ret"], reverse=True)
+    return sorted(out, key=lambda r: (r["ret"] is not None, r["ret"] or 0.0), reverse=True)
 
 
 def recent_closes(px: pd.DataFrame, asof: pd.Timestamp, n: int) -> tuple[list, list]:

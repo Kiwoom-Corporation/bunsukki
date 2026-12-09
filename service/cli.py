@@ -40,7 +40,8 @@ def main(argv):
             store.save_snapshot(snap)
             print(f"스냅샷 {snap['asof']} · 후보 {len(snap['candidates'])}종목 · "
                   f"종목 구성 {sum(len(v) for v in snap['portfolios'].values())}종목 · {time.time() - t:.1f}s")
-            print("  순위:", " > ".join(f"{r['character']} {r['ret']:+.2f}%" for r in snap["ranking"]))
+            print("  순위:", " > ".join(f"{r['character']} {r['ret']:+.2f}%" if r["ret"] is not None else f"{r['character']} 순위 없음"
+                                         for r in snap["ranking"]))
     elif cmd == "samples":
         snap = store.latest_snapshot()
         for key, s in SAMPLES.items():
@@ -52,7 +53,7 @@ def main(argv):
             store.save_analysis({"sample_key": key, "broker": s["broker"], "label": s["label"],
                                  "asof": res["asof"], "result": res})
             hero, hb = res["hero"]["type"], res["habits"]
-            print(f"{s['broker']}: {hero['character']}({hero['name']}, {hero['share']}%) · 순위 {hero['rank']}위 · "
+            print(f"{s['broker']}: {hero['character']}({hero['name']}, {hero['share']}%) · {('순위 ' + str(hero['rank']) + '위') if hero['rank'] is not None else '순위 없음'} · "
                   f"{'경향' if hb['weak'] else '습관'} {', '.join(i['name'] for i in hb['items']) or '없음'} · "
                   f"{time.time() - t:.1f}s" + (f" · LLM 문장 {kept}개 유지" if kept else ""))
     elif cmd == "comments":

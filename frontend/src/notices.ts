@@ -19,7 +19,7 @@ const iga = (w: string) => {
   const c = w.charCodeAt(w.length - 1) - 0xac00;
   return c >= 0 && c <= 11171 && c % 28 ? "이" : "가";
 };
-const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(2)}%`;
+const pct = (v: number | null) => (v == null ? "-" : `${v > 0 ? "+" : ""}${v.toFixed(2)}%`);
 
 // 순위는 평일 18시 배치로 나온다 (DEPLOY.md)
 const asofTime = (asof: string) => new Date(`${asof}T18:00:00+09:00`).getTime();
@@ -41,7 +41,7 @@ export function buildNotices(accounts: Account[], ranking: RankingRow[], asof: s
       at: added[a.id] ?? asofTime(a.result.asof), go: { kind: "hero", id: a.id },
     });
     const r = ranking.find((x) => x.key === t.key);
-    if (r) {
+    if (r && r.rank != null) {   // 순위 없음(20거래일 전에 그 형이던 종목이 없음)이면 순위·수익률 알림을 만들지 않는다
       out.push({
         id: `rank:${a.id}:${asof}`, character: t.character, title: "내 영웅 순위가 갱신됐어요",
         body: `${t.character}${iga(t.character)} 전체 영웅 ${ranking.length}명 중 ${r.rank}위예요.`,
@@ -60,7 +60,7 @@ export function buildNotices(accounts: Account[], ranking: RankingRow[], asof: s
   }
 
   const top = ranking[0];
-  if (top) {
+  if (top && top.rank != null) {
     out.push({
       id: `top:${asof}:${top.key}`, character: top.character, title: `${top.character}${iga(top.character)} 1위에 올랐어요`,
       body: `20거래일 수익률 ${pct(top.ret)}로 순위가 갱신됐어요.`, at: at + 3, go: { kind: "ranking" },
@@ -70,7 +70,7 @@ export function buildNotices(accounts: Account[], ranking: RankingRow[], asof: s
   for (const key of favs) {
     if (myKeys.has(key)) continue; // 내 영웅은 위에서 알림
     const r = ranking.find((x) => x.key === key);
-    if (!r) continue;
+    if (!r || r.rank == null) continue;
     out.push({
       id: `fav:${key}:${asof}`, character: r.character, title: `${r.character}의 수익률이 갱신됐어요`,
       body: `즐겨찾기한 ${r.character}의 20거래일 수익률은 ${pct(r.ret)}예요.`, at, go: { kind: "char", key },

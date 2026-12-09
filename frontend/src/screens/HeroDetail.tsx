@@ -59,6 +59,11 @@ export default function HeroDetail({ view, onBack, onAll, fav, onFav }: {
           <h3 className="sec-title">
             영웅 수익률 <Help text={`${md(mine.start)}에 ${t.character} 모양이던 종목을 같은 비중으로 샀을 때의 20거래일 수익률이에요.`} />
           </h3>
+          {mine.ret == null ? (
+            <div className="card">
+              <ul className="bullets"><li>{md(mine.start)}에 이 모양이던 종목이 없어요</li></ul>
+            </div>
+          ) : (
           <div className="card">
             <div className={`big ${up ? "up" : "down"}`}>{pct(mine.ret)}</div>
             <LineChart values={mine.series} height={70} zero endDot={false} stroke={up ? "#f04452" : "#3182f6"}
@@ -72,6 +77,7 @@ export default function HeroDetail({ view, onBack, onAll, fav, onFav }: {
               </li>
             </ul>
           </div>
+          )}
         </div>
       )}
 
