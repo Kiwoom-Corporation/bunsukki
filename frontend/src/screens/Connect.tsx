@@ -29,6 +29,7 @@ export default function Connect({ onPick, onClose, error }: {
 
   const chosen = accounts?.find((a) => a.id === sel);
   const pickFile = () => fileRef.current?.click();
+  void pickFile;   // 지금은 '마이데이터 연동' 버튼에 연결하지 않는다
 
   return (
     <>
@@ -64,7 +65,8 @@ export default function Connect({ onPick, onClose, error }: {
             </button>
             <div className="sheet-foot">
               <p>다른 증권사 계좌를 연결하고 싶다면<br />마이데이터를 연동해 주세요</p>
-              <button className="link" onClick={pickFile}>마이데이터 연동 <Chevron /></button>
+              {/* 시연용: 손 모양 커서만 보이고 눌러도 아무 일도 일어나지 않는다 (엑셀 업로드 연결은 pickFile 로 되살릴 수 있다) */}
+              <button type="button" className="link" style={{ cursor: "pointer" }}>마이데이터 연동 <Chevron /></button>
             </div>
           </div>
         </div>
