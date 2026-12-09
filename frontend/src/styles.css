@@ -193,13 +193,29 @@ img { display: block; }
 .chart-head b { font-size: 16px; color: var(--ink); }
 .chart-head span { font-size: 13px; font-weight: 600; }
 .chart-head small { margin-left: auto; font-size: 12px; color: var(--sub); }
-.chips { display: flex; gap: 8px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.chips { position: relative; display: flex; gap: 8px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .chips::-webkit-scrollbar { display: none; }
 .chips-note { margin: 12px 0 -6px; font-size: 12px; color: var(--sub); }
 .chips button { flex: none; white-space: nowrap; border: 0; background: none; border-radius: 18px; height: 36px; padding: 0 16px; font-size: 13px; font-weight: 500; color: var(--ink); }
 .chips button.on { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+/* 종목 버튼 줄이 넘칠 때: 더 있는 쪽 끝의 화살표(흰색으로 흐려지는 바탕) + 아래 위치 막대 */
+.chips-wrap { position: relative; margin-top: 14px; }
+.chips-wrap .chips { margin-top: 0; }
+.chips-arrow { position: absolute; top: 0; width: 48px; height: 36px; border: 0; padding: 0; display: flex; align-items: center; color: var(--ink); }
+.chips-arrow.r { right: 0; justify-content: flex-end; background: linear-gradient(to right, rgba(255,255,255,0), #fff 60%); }
+.chips-arrow.l { left: 0; justify-content: flex-start; background: linear-gradient(to left, rgba(255,255,255,0), #fff 60%); }
+.chips-arrow.l svg { transform: rotate(180deg); }
+.chips-bar { position: relative; height: 3px; margin-top: 10px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.chips-bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--primary); transition: left .1s linear; }
 .perf small { font-size: 12px; color: var(--sub); }
 .perf h3 { font-size: 15px; font-weight: 600; line-height: 1.45; margin: 0 0 14px; color: var(--ink); }
+.perf .seg.hz { display: flex; margin: 10px 0 14px; }
+.perf .seg.hz button { flex: 1; min-width: 0; }
+.perf .seg.hz button.mine::after, .perf-mine i { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--primary); vertical-align: middle; }
+.perf .seg.hz button.mine::after { margin: 0 0 2px 4px; }
+.perf-mine { font-size: 11px; color: var(--sub); margin: -6px 0 12px; }
+.perf-mine i { margin: 0 5px 2px 0; }
+.perf h3.perf-none { margin-bottom: 0; color: var(--sub); font-weight: 500; }
 .perf-row { display: flex; align-items: baseline; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink); margin: 4px 0 6px; }
 .perf-row em { font-style: normal; font-weight: 400; font-size: 10px; color: var(--sub); }
 .track-row { display: flex; align-items: center; gap: 14px; }

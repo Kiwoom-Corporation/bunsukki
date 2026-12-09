@@ -19,13 +19,14 @@ import pandas as pd
 
 from . import ROOT  # noqa: F401  (sys.path 설정)
 import chart_match as cm
-from habit_analysis import (HABITS, SETTINGS, add_indicators, analyze, build_frames, habit_events,
+from habit_analysis import (HABITS, HABIT_BY_ID, SETTINGS, add_indicators, analyze, build_frames, habit_events,
                             habit_performance, normalize_trades, prepare_ledger, read_ledger, round_trips_fifo, trips_to_frame)
 
 from .chart_comment import fill_comments
 from .store import Store, normalize_name
 
-H = SETTINGS.perf.horizon            # 20거래일
+H = SETTINGS.perf.horizon            # 20거래일 (처음 보여 주는 기간)
+HS = tuple(SETTINGS.perf.horizons)   # 성과 카드에서 고를 수 있는 기간 (5·20·60·120거래일)
 MAX_TENDENCIES = 3
 
 # 경향 화면 큰 제목 (Figma '경향': "급락하는 중에 매수 / 경향이 보여요")
@@ -134,6 +135,37 @@ def _pick(habits: list[dict]) -> tuple[list[dict], bool]:
     return _dedupe(lean)[:MAX_TENDENCIES], True
 
 
+def _forward_perf(side: str, evs: list[dict], amt) -> dict:
+    """이 패턴 매매와 전체 매매의 N거래일 뒤 수익률. N거래일 뒤 시세가 있는 매매만 센다
+    (기간이 길수록 최근 매매가 빠져서 건수가 줄어든다).
+    ret_* 는 중앙값이다: 건수가 적고 기간이 길면 한두 종목의 급등락이 평균을 끌고 가기 때문 (평균은 avg_* 에 따로 둔다)."""
+    key = "BUY" if side == "buy" else "SELL"
+    ok = [e for e in evs if e["ret"] is not None and np.isfinite(e["ret"])]
+    hab = [e for e in ok if e["habit"]]
+    money = lambda es: float(sum(amt.get((e["code"], pd.Timestamp(e["date"]), key), 0) for e in es))
+    mid = lambda es: np.median([e["ret"] for e in es]) if es else np.nan
+    mean = lambda es: np.mean([e["ret"] for e in es]) if es else np.nan
+    return {"kind": side, "ret_habit": _f(mid(hab)), "n_habit": len(hab), "amt_habit": round(money(hab)),
+            "ret_all": _f(mid(ok)), "n_all": len(ok), "amt_all": round(money(ok)),
+            "avg_habit": _f(mean(hab)), "avg_all": _f(mean(ok)),
+            "wins": int(sum(e["ret"] > 0 for e in hab))}
+
+
+def _median_hold_days(tf: pd.DataFrame, prices: dict) -> float | None:
+    """실제로 들고 있던 기간(거래일)의 중앙값. 사서 판 매매(FIFO로 짝지은 것)만 센다 — 아직 들고 있는 주식은 빠진다."""
+    days = []
+    for t in tf.itertuples() if len(tf) else []:
+        idx = prices[t.code].index
+        days.append(int(idx.searchsorted(t.sell_date) - idx.searchsorted(t.buy_date)))
+    return float(np.median(days)) if days else None
+
+
+def _nearest_horizon(days: float) -> int:
+    """보유 기간에 가장 가까운 선택 기간. 비율로 잰다 (5일과 20일의 한가운데는 10일)."""
+    d = max(float(days), 1.0)
+    return min(HS, key=lambda h: abs(np.log(h / d)))
+
+
 def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
     tr = normalize_trades(trades)
     res = analyze(trades, prices)
@@ -157,19 +189,17 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
     items = []
     for h in picked:
         p, evs, hit = h.pop("_perf"), h.pop("_events"), h.pop("_hit")
-        side = "BUY" if h["side"] == "buy" else "SELL"
+        perfs = None
         if p["kind"] == "hold":
+            # 안 파는 습관은 '조건 첫날 팔았을 때 vs 실제로 판 가격' 비교라 기간을 고르지 않는다
             perf_out = {"kind": "hold", "ret_habit": _f(p["ret_habit"]), "n_habit": int(p["n_habit"]),
                         "days": _f(p.get("days_waited"), 1)}
         else:
-            hab = [e for e in evs if e["habit"] and e["ret"] is not None and np.isfinite(e["ret"])]
-            allv = [e for e in evs if e["ret"] is not None and np.isfinite(e["ret"])]
-            money = lambda es: float(sum(amt.get((e["code"], pd.Timestamp(e["date"]), side), 0) for e in es))
-            r_h = np.mean([e["ret"] for e in hab]) if hab else np.nan
-            r_a = np.mean([e["ret"] for e in allv]) if allv else np.nan
-            perf_out = {"kind": h["side"], "ret_habit": _f(r_h), "n_habit": len(hab), "amt_habit": round(money(hab)),
-                        "ret_all": _f(r_a), "n_all": len(allv), "amt_all": round(money(allv)),
-                        "wins": int(sum(e["ret"] > 0 for e in hab))}
+            perf_out = _forward_perf(h["side"], evs, amt)
+            # 기간별 성과: 같은 매매를 5·20·60·120거래일 뒤 종가로 다시 계산
+            perfs = {str(hz): perf_out if hz == H else
+                     _forward_perf(h["side"], habit_events(HABIT_BY_ID[h["id"]], frames, trades, prices, hz), amt)
+                     for hz in HS}
 
         cnt = Counter(e["code"] for e in hit)
         stocks = []
@@ -188,13 +218,17 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
                            "marks": [_d(d) for d in days if d >= win.index[0]],
                            "candle": case_chart(h["id"], prices[code], frames[code], mine[-1])})
         items.append({**h, "title": TITLES[h["id"]], "level": "경향" if weak else "습관",
-                      "perf": perf_out, "stocks": stocks, "stock_total": len(cnt), "insights": insights(h, perf_out, stocks)})
+                      "perf": perf_out, "stocks": stocks, "stock_total": len(cnt), "insights": insights(h, perf_out, stocks),
+                      **({"perfs": perfs} if perfs else {})})
 
     # '차트 분석' 카드: 사례 차트 자체를 두세 줄로 (CHART_LLM_URL 이 있으면 로컬 LLM, 없으면 규칙 문장)
     fill_comments({"items": items})
 
     tf = trips_to_frame(round_trips_fifo(trades)[0])
-    return {"weak": weak, "items": items, "horizon": H,
+    hold = _median_hold_days(tf, prices)
+    return {"weak": weak, "items": items, "horizon": H, "horizons": list(HS), "perf_stat": "median",
+            # 성과 카드가 처음 보여 줄 기간: 이 사람이 실제로 들고 있던 기간에 가장 가까운 것
+            "hold_days": _f(hold, 1), "my_horizon": _nearest_horizon(hold) if hold is not None else None,
             "summary": {"trades": int(len(tr)), "buys": int((tr.side == "BUY").sum()),
                         "sells": int((tr.side == "SELL").sum()), "stocks": int(tr["code"].nunique()),
                         "trips": int(len(tf)), "win": _f((tf["ret"] > 0).mean()) if len(tf) else None,

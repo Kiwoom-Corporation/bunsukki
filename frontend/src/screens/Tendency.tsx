@@ -10,6 +10,8 @@ import type { AnalysisResult, CaseChart, Tendency as T } from "../types";
 export default function Tendency({ data, onBack, onNext }: { data: AnalysisResult; onBack: () => void; onNext: () => void }) {
   const items = data.habits.items;
   const [page, setPage] = useState(0);
+  // 성과 카드에서 고른 기간(거래일). 처음에는 내가 실제로 들고 있던 기간에 가장 가까운 것. 경향을 넘겨도 유지한다
+  const [hz, setHz] = useState(data.habits.my_horizon ?? data.habits.horizon);
   const strip = useRef<HTMLDivElement>(null);
 
   const go = (i: number) => {
@@ -49,7 +51,8 @@ export default function Tendency({ data, onBack, onNext }: { data: AnalysisResul
             </div>
           </div>
         ) : (
-          items.map((t) => <Page key={t.id} t={t} horizon={data.habits.horizon} />)
+          items.map((t) => <Page key={t.id} t={t} horizon={data.habits.horizon} horizons={data.habits.horizons} hz={hz} onHz={setHz}
+            mine={data.habits.my_horizon} holdDays={data.habits.hold_days} median={data.habits.perf_stat === "median"} />)
         )}
       </div>
       {/* 아래 버튼은 마지막 경향(경향이 없을 때 포함)에서만: 앞 경향에서는 밀거나 위쪽 ‹ › 로 넘긴다 */}
@@ -62,7 +65,69 @@ export default function Tendency({ data, onBack, onNext }: { data: AnalysisResul
   );
 }
 
-function Page({ t, horizon }: { t: T; horizon: number }) {
+// 종목 버튼 줄. 한 줄로 밀어서 보는데, 뒤에 종목이 더 있는지 알 수 있도록
+//   ① 더 있는 쪽 끝에 화살표(누르면 그쪽으로 넘어감)  ② 아래에 지금 위치를 보여 주는 막대를 둔다.
+//   종목이 한 줄에 다 들어오면 둘 다 나오지 않는다.
+function Chips({ stocks, si, onPick }: { stocks: T["stocks"]; si: number; onPick: (i: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [st, setSt] = useState({ left: false, right: false, pos: 0, size: 1 });   // 왼쪽·오른쪽에 더 있는지, 막대의 위치·길이(0~1)
+  const measure = () => {
+    const el = ref.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    setSt({
+      left: el.scrollLeft > 2, right: el.scrollLeft < max - 2,
+      pos: max > 0 ? el.scrollLeft / el.scrollWidth : 0, size: max > 0 ? el.clientWidth / el.scrollWidth : 1,
+    });
+  };
+  useEffect(() => {
+    measure();
+    const el = ref.current;
+    const ro = el && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (el && ro) ro.observe(el);
+    return () => ro?.disconnect();
+  }, [stocks]);
+  // 고른 종목이 가운데쯤 오게 (이 줄 안에서만 움직인다 — 경향을 넘기는 바깥 스크롤은 건드리지 않는다)
+  useEffect(() => {
+    const el = ref.current;
+    const b = el?.children[si] as HTMLElement | undefined;
+    if (el && b) el.scrollTo({ left: Math.max(0, b.offsetLeft - (el.clientWidth - b.offsetWidth) / 2), behavior: "smooth" });
+  }, [si, stocks]);
+  const by = (dir: number) => {
+    const el = ref.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.7, behavior: "smooth" });
+  };
+  const arrow = (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+      <path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+  return (
+    <div className="chips-wrap">
+      <div className="chips" ref={ref} onScroll={measure}>
+        {stocks.map((x, i) => (
+          <button key={x.code} className={i === si ? "on" : ""} onClick={() => onPick(i)}>
+            {x.name}
+          </button>
+        ))}
+      </div>
+      {st.left && <button className="chips-arrow l" aria-label="앞쪽 종목 보기" onClick={() => by(-1)}>{arrow}</button>}
+      {st.right && <button className="chips-arrow r" aria-label="뒤쪽 종목 더 보기" onClick={() => by(1)}>{arrow}</button>}
+      {st.size < 1 && (
+        <div className="chips-bar" aria-hidden>
+          <i style={{ left: `${st.pos * 100}%`, width: `${st.size * 100}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+type HzProps = {
+  horizon: number; horizons?: number[]; hz: number; onHz: (h: number) => void;
+  mine?: number | null; holdDays?: number | null; median?: boolean;   // 내 보유 기간에 가장 가까운 기간 · 그 보유 기간 · 수익률이 중앙값인지
+};
+
+function Page({ t, ...hzProps }: { t: T } & HzProps) {
   const [si, setSi] = useState(0);
   const [info, setInfo] = useState<Region | null>(null);   // 차트를 누른 영역 → 그 영역의 설명 카드
   useEffect(() => {
@@ -116,19 +181,11 @@ function Page({ t, horizon }: { t: T; horizon: number }) {
           {(t.stock_total ?? 0) > t.stocks.length && (
             <p className="chips-note">이 패턴으로 {t.side === "buy" ? "매수" : "매도"}한 {t.stock_total}종목 중 건수가 많은 {t.stocks.length}종목</p>
           )}
-          {t.stocks.length > 1 && (
-            <div className="chips">
-              {t.stocks.map((x, i) => (
-                <button key={x.code} className={i === si ? "on" : ""} onClick={() => setSi(i)}>
-                  {x.name}
-                </button>
-              ))}
-            </div>
-          )}
+          {t.stocks.length > 1 && <Chips stocks={t.stocks} si={si} onPick={setSi} />}
         </div>
       )}
 
-      <Perf t={t} horizon={horizon} />
+      <Perf t={t} {...hzProps} />
 
       <div className="card analysis">
         <h4>{s?.comment?.by === "llm" ? "AI 차트 분석" : "차트 분석"}</h4>
@@ -198,8 +255,12 @@ function Track({ v, max }: { v: number | null | undefined; max: number }) {
   );
 }
 
-function Perf({ t, horizon }: { t: T; horizon: number }) {
-  const p = t.perf;
+function Perf({ t, horizon, horizons, hz, onHz, mine, holdDays, median }: { t: T } & HzProps) {
+  // 기간별 성과가 있으면 고른 기간(5·20·60·120거래일)의 것을 쓴다. 예전 분석 결과에는 없어서 기본 기간만 보여 준다
+  const picked = t.perfs?.[String(hz)];
+  const p = picked ?? t.perf;
+  const days = picked ? hz : horizon;
+  const tabs = (horizons ?? []).filter((h) => t.perfs?.[String(h)]);
   if (p.kind === "hold") {
     const d = p.ret_habit ?? 0;
     return (
@@ -218,9 +279,34 @@ function Perf({ t, horizon }: { t: T; horizon: number }) {
   const diff = (a ?? 0) - (b ?? 0);
   const max = Math.max(0.02, Math.abs(a ?? 0), Math.abs(b ?? 0));
   const verb = t.side === "buy" ? "매수" : "매도";
+  const label = <small>{verb} {days}거래일 후 {t.side === "buy" ? "수익률" : "주가 변화"}{median ? " (중앙값)" : ""}</small>;
+  // 내가 실제로 들고 있던 기간에 가장 가까운 버튼에 점을 찍는다 (매수 패턴에서만: 판 뒤의 주가 변화는 보유 기간과 상관없다)
+  const my = t.side === "buy" && mine != null && holdDays != null && tabs.includes(mine) ? mine : null;
+  const held = Math.round(holdDays ?? 0);
+  const seg = tabs.length > 1 && (
+    <>
+      <div className="seg hz" role="tablist" aria-label="수익률을 보는 기간">
+        {tabs.map((h) => (
+          <button key={h} role="tab" aria-selected={h === days} className={(h === days ? "on" : "") + (h === my ? " mine" : "")} onClick={() => onHz(h)}>{h}일</button>
+        ))}
+      </div>
+      {my != null && <p className="perf-mine"><i />내 보유 기간(보통 {held < 1 ? "하루 이내" : `${held}거래일`})에 가장 가까운 기간</p>}
+    </>
+  );
+  if (!p.n_habit) {
+    // 기간이 길면 최근 매매는 아직 그만큼 지나지 않았다
+    return (
+      <div className="card perf">
+        {label}
+        {seg}
+        <h3 className="perf-none">이 패턴으로 {verb}한 뒤 {days}거래일이 지난 매매가 아직 없어요</h3>
+      </div>
+    );
+  }
   return (
     <div className="card perf">
-      <small>{verb} {horizon}거래일 후 {t.side === "buy" ? "수익률" : "주가 변화"}</small>
+      {label}
+      {seg}
       <h3>
         이 패턴 {t.side === "buy" ? "수익률이 전체 수익률" : "이후 주가가 전체 매도"}보다 <b className={upDown(diff)}>{diff > 0 ? "+" : ""}{(diff * 100).toFixed(1)}%p</b>{" "}
         {diff >= 0 ? "높아요" : "낮아요"}

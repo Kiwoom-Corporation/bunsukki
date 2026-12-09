@@ -45,6 +45,8 @@ export interface TendencyPerf {
   n_all?: number;
   amt_all?: number;
   wins?: number;
+  avg_habit?: number | null;   // 평균 (ret_* 가 중앙값인 결과에만 있다)
+  avg_all?: number | null;
   days?: number | null;
 }
 
@@ -63,7 +65,8 @@ export interface Tendency {
   obs: number | null;
   lift: number | null;
   p: number | null;
-  perf: TendencyPerf;
+  perf: TendencyPerf;                      // 기본 기간(habits.horizon)의 성과
+  perfs?: Record<string, TendencyPerf>;    // 기간별 성과. 키는 거래일 수("5" | "20" | "60" | "120"). 예전 분석 결과에는 없다
   stocks: TendencyStock[];        // 이 패턴에 걸린 건수가 많은 순, 최대 10종목
   stock_total?: number;           // 이 패턴에 걸린 종목 수 전체 (예전 결과에는 없음)
   insights: string[];
@@ -110,6 +113,10 @@ export interface AnalysisResult {
   habits: {
     weak: boolean;
     horizon: number;
+    horizons?: number[];                   // 성과 카드에서 고를 수 있는 기간 (거래일)
+    perf_stat?: "median";                  // 있으면 perf 의 ret_* 는 중앙값. 없으면(예전 결과) 평균
+    hold_days?: number | null;             // 실제로 들고 있던 기간의 중앙값 (거래일, 사서 판 매매만)
+    my_horizon?: number | null;            // hold_days 에 가장 가까운 선택 기간 → 성과 카드가 처음 보여 주는 기간
     items: Tendency[];
     summary: { trades: number; buys: number; sells: number; stocks: number };
   };
