@@ -220,8 +220,13 @@ img { display: block; }
 .perf-row em { font-style: normal; font-weight: 400; font-size: 10px; color: var(--sub); }
 .track-row { display: flex; align-items: center; gap: 14px; }
 .track-row > span { width: 52px; text-align: right; font-size: 15px; font-weight: 700; flex: none; white-space: nowrap; }
-.track { position: relative; flex: 1; height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; }
-.fill { position: absolute; top: 0; bottom: 0; border-radius: 5px; transition: width .5s; }
+/* 수익률 막대: 가운데 세로선(0%)에서 시작해 플러스는 오른쪽, 마이너스는 왼쪽으로 뻗는다 */
+.track { position: relative; flex: 1; height: 10px; border-radius: 5px; background: var(--track); }
+.fill { position: absolute; top: 0; bottom: 0; transition: width .45s ease-out; animation: bar-grow .45s ease-out; }
+.fill.up { left: 50%; background: var(--up); border-radius: 0 5px 5px 0; }
+.fill.down { right: 50%; background: var(--down); border-radius: 5px 0 0 5px; }
+.track .zero { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+@keyframes bar-grow { from { width: 0; } }
 .analysis { background: var(--pink); }
 .analysis h4 { font-size: 15px; font-weight: 600; margin: 0 0 10px; color: var(--ink); }
 .analysis p { margin: 0 0 4px; font-size: 14px; line-height: 1.6; color: var(--ink); word-break: keep-all; padding-left: 12px; text-indent: -12px; }

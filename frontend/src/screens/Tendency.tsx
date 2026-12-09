@@ -246,11 +246,14 @@ function Bar({ v, max }: { v: number | null | undefined; max: number }) {
 }
 
 function Track({ v, max }: { v: number | null | undefined; max: number }) {
+  // 가운데 세로선이 0%. 막대는 그 선에 붙어서 플러스면 오른쪽(빨강), 마이너스면 왼쪽(파랑)으로 뻗는다
   const w = v == null ? 0 : Math.min(50, (Math.abs(v) / max) * 50);
-  const color = v != null && v >= 0 ? "var(--up)" : "var(--down)";
+  const up = v != null && v >= 0;
   return (
     <div className="track">
-      <div className="fill" style={{ left: `${v != null && v >= 0 ? 50 : 50 - w}%`, width: `${w}%`, background: color }} />
+      {/* key: 부호가 바뀌면 새로 그려서 가운데에서부터 다시 뻗게 한다 */}
+      <div key={up ? "up" : "down"} className={"fill " + (up ? "up" : "down")} style={{ width: `${w}%` }} />
+      <i className="zero" />
     </div>
   );
 }
