@@ -26,7 +26,7 @@ from .chart_comment import fill_comments
 from .store import Store, normalize_name
 
 H = SETTINGS.perf.horizon            # 20거래일 (처음 보여 주는 기간)
-HS = tuple(SETTINGS.perf.horizons)   # 성과 카드에서 고를 수 있는 기간 (5·20·60·120거래일)
+HS = tuple(SETTINGS.perf.horizons)   # 성과 카드에서 고를 수 있는 기간 (5·20·60·120·200거래일)
 MAX_TENDENCIES = 3
 
 # 경향 화면 큰 제목 (Figma '경향': "급락하는 중에 매수 / 경향이 보여요")
@@ -196,7 +196,7 @@ def habit_section(trades: pd.DataFrame, prices: dict, names: dict) -> dict:
                         "days": _f(p.get("days_waited"), 1)}
         else:
             perf_out = _forward_perf(h["side"], evs, amt)
-            # 기간별 성과: 같은 매매를 5·20·60·120거래일 뒤 종가로 다시 계산
+            # 기간별 성과: 같은 매매를 5·20·60·120·200거래일 뒤 종가로 다시 계산
             perfs = {str(hz): perf_out if hz == H else
                      _forward_perf(h["side"], habit_events(HABIT_BY_ID[h["id"]], frames, trades, prices, hz), amt)
                      for hz in HS}

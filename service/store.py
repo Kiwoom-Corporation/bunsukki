@@ -308,7 +308,7 @@ class SupabaseStore(Store):
 # 시연용 계좌 3개 (원장 파일은 git에 올리지 않는다: 로컬은 '2차 프로젝트' 폴더, 배포는 Supabase Storage)
 SAMPLES = {
     "namu": {"file": "거래내역_나무증권.xlsx", "broker": "키움증권", "label": "위탁종합", "masked": "8310"},   # 화면 표시만 키움증권(8310). 원장 파일·키는 그대로
-    "shinhan": {"file": "거래내역_신한_마이데이터.xlsx", "broker": "신한투자증권", "label": "마이데이터", "masked": "1093"},
+    "shinhan": {"file": "거래내역_신한_마이데이터.xlsx", "broker": "신한투자증권", "label": "중개형ISA", "masked": "1093"},
     "hana": {"file": "거래내역_하나증권.xlsx", "broker": "하나증권", "label": "위탁종합", "masked": "7350"},
 }
 

@@ -97,7 +97,7 @@ class StatConfig:
 @dataclass(frozen=True)
 class PerfConfig:
     horizon: int = 20                    # 성과 비교: N거래일 뒤 수익률 (처음 보여 주는 기간)
-    horizons: tuple = (5, 20, 60, 120)   # 화면에서 고를 수 있는 기간 (약 1주·1달·3달·6달)
+    horizons: tuple = (5, 20, 60, 120, 200)   # 화면에서 고를 수 있는 기간 (약 1주·1달·3달·6달·10달)
 
 
 @dataclass(frozen=True)

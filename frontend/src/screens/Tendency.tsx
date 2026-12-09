@@ -188,7 +188,7 @@ function Page({ t, ...hzProps }: { t: T } & HzProps) {
       <Perf t={t} {...hzProps} />
 
       <div className="card analysis">
-        <h4>{s?.comment?.by === "llm" ? "AI 차트 분석" : "차트 분석"}</h4>
+        <h4>AI 차트 분석</h4>
         {s?.comment?.lines?.length ? (
           <>
             {s.comment.lines.map((x, i) => <p key={i}>{x}</p>)}
@@ -259,7 +259,7 @@ function Track({ v, max }: { v: number | null | undefined; max: number }) {
 }
 
 function Perf({ t, horizon, horizons, hz, onHz, mine, holdDays, median }: { t: T } & HzProps) {
-  // 기간별 성과가 있으면 고른 기간(5·20·60·120거래일)의 것을 쓴다. 예전 분석 결과에는 없어서 기본 기간만 보여 준다
+  // 기간별 성과가 있으면 고른 기간(5·20·60·120·200거래일)의 것을 쓴다. 예전 분석 결과에는 없어서 기본 기간만 보여 준다
   const picked = t.perfs?.[String(hz)];
   const p = picked ?? t.perf;
   const days = picked ? hz : horizon;
@@ -290,7 +290,7 @@ function Perf({ t, horizon, horizons, hz, onHz, mine, holdDays, median }: { t: T
     <>
       <div className="seg hz" role="tablist" aria-label="수익률을 보는 기간">
         {tabs.map((h) => (
-          <button key={h} role="tab" aria-selected={h === days} className={(h === days ? "on" : "") + (h === my ? " mine" : "")} onClick={() => onHz(h)}>{h}일</button>
+          <button key={h} role="tab" aria-selected={h === days} className={(h === days ? "on" : "") + (h === my ? " mine" : "")} onClick={() => onHz(h)}>{h}</button>
         ))}
       </div>
       {my != null && <p className="perf-mine"><i />내 보유 기간(보통 {held < 1 ? "하루 이내" : `${held}거래일`})에 가장 가까운 기간</p>}
