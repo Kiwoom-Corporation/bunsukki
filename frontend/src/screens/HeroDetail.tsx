@@ -3,7 +3,7 @@ import LineChart from "../components/LineChart";
 import { FewStocks, Help, Note, StockLogo, TopBar } from "../components/bits";
 import { pct, won } from "../format";
 import type { HeroView } from "../types";
-import { ShapeEvidence } from "./Character";
+import { PatternBack } from "../components/CardBack";
 import { FlipCard } from "./Hero";
 
 // Figma 'Re-design · Bad Move 컬러' · 영웅 상세: 홈 전체 영웅 순위에서 내 영웅이 아닌 영웅을 눌렀을 때
@@ -45,12 +45,9 @@ export default function HeroDetail({ view, onBack, onAll, fav, onFav }: {
 
       {t.title != null && t.quote != null && (
         <div className="sec">
-          {/* 영웅 확인 화면처럼 카드를 누르면 뒤집혀서 이 유형의 대표 모양과 설명을 보여 준다 */}
+          {/* 영웅 확인 화면처럼 카드를 누르면 뒤집혀서 이 유형의 대표 곡선과 세부 차트 패턴을 보여 준다 */}
           <FlipCard t={{ title: t.title, character: t.character, quote: t.quote }}
-                    back={(ink) => (
-                      <ShapeEvidence ink={ink} info={{ key: t.key, name: t.name, character: t.character,
-                                                        title: t.title ?? "", quote: t.quote ?? "", desc: t.desc ?? "" }} />
-                    )} />
+                    back={<PatternBack shapeKey={t.key} character={t.character} name={t.name} desc={t.desc} />} />
         </div>
       )}
 

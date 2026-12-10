@@ -66,7 +66,7 @@ export default function Reports({ accounts, onBack, onOpen }: {
           </div>
         );
       })}
-      <p className="foot-note">리포트는 계좌마다 가장 최근 분석 한 건을 보관합니다.<br />다시 분석하면 새 결과로 바뀝니다.</p>
+      <p className="foot-note">리포트는 1년 동안 보관합니다.<br />1년이 지난 리포트는 자동으로 지워집니다.</p>
     </section>
   );
 }

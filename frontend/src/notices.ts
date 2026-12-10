@@ -19,7 +19,6 @@ const iga = (w: string) => {
   const c = w.charCodeAt(w.length - 1) - 0xac00;
   return c >= 0 && c <= 11171 && c % 28 ? "이" : "가";
 };
-const pct = (v: number | null) => (v == null ? "-" : `${v > 0 ? "+" : ""}${v.toFixed(2)}%`);
 
 // 순위는 평일 18시 배치로 나온다 (DEPLOY.md)
 const asofTime = (asof: string) => new Date(`${asof}T18:00:00+09:00`).getTime();
@@ -36,24 +35,21 @@ export function buildNotices(accounts: Account[], ranking: RankingRow[], asof: s
     myKeys.add(t.key);
     const acc = a.result.account;
     out.push({
-      id: `ana:${a.id}`, character: t.character, title: "새 매매 분석이 도착했어요",
-      body: `${acc.broker} ${acc.label} 계좌의 매매 유형은 ${t.character}형이에요.`,
+      id: `ana:${a.id}`, character: t.character, title: "당신 안의 새로운 영웅은?",
+      body: `${acc.broker}의 거래가 쌓였어요. 다시 분석해 보세요.`,
       at: added[a.id] ?? asofTime(a.result.asof), go: { kind: "hero", id: a.id },
     });
     const r = ranking.find((x) => x.key === t.key);
     if (r && r.rank != null) {   // 순위 없음(20거래일 전에 그 형이던 종목이 없음)이면 순위·수익률 알림을 만들지 않는다
       out.push({
-        id: `rank:${a.id}:${asof}`, character: t.character, title: "내 영웅 순위가 갱신됐어요",
-        body: `${t.character}${iga(t.character)} 전체 영웅 ${ranking.length}명 중 ${r.rank}위예요.`,
+        id: `rank:${a.id}:${asof}`, character: t.character, title: `${t.character}, 반격에 나섰어요!`,
+        body: `${t.character}${iga(t.character)} 전체 영웅 ${ranking.length}명 중 ${r.rank}위에 올랐어요.`,
         at: at + 2, go: { kind: "hero", id: a.id },
       });
-      // 최근 5거래일 수익률 (누적 수익률 % 로 계산)
-      const s = r.series;
-      if (s.length > 5) {
-        const w = ((1 + s[s.length - 1] / 100) / (1 + s[s.length - 6] / 100) - 1) * 100;
+      if (r.series.length > 5) {   // 지난 5거래일 수익률을 낼 수 있을 때만
         out.push({
-          id: `week:${a.id}:${asof}`, character: t.character, title: "주간 수익률 요약이 나왔어요",
-          body: `${t.character}의 최근 5거래일 수익률은 ${pct(w)}예요.`, at: at + 1, go: { kind: "hero", id: a.id },
+          id: `week:${a.id}:${asof}`, character: t.character, title: "이번 주 천하의 주인공은?",
+          body: "내 영웅의 지난주 수익률 순위를 확인해 보세요.", at: at + 1, go: { kind: "hero", id: a.id },
         });
       }
     }
@@ -62,8 +58,8 @@ export function buildNotices(accounts: Account[], ranking: RankingRow[], asof: s
   const top = ranking[0];
   if (top && top.rank != null) {
     out.push({
-      id: `top:${asof}:${top.key}`, character: top.character, title: `${top.character}${iga(top.character)} 1위에 올랐어요`,
-      body: `20거래일 수익률 ${pct(top.ret)}로 순위가 갱신됐어요.`, at: at + 3, go: { kind: "ranking" },
+      id: `top:${asof}:${top.key}`, character: top.character, title: `${top.character}${iga(top.character)} 천하를 제패했어요!`,
+      body: `${top.character}의 20거래일 수익률을 확인해 보세요.`, at: at + 3, go: { kind: "ranking" },
     });
   }
 
@@ -72,8 +68,8 @@ export function buildNotices(accounts: Account[], ranking: RankingRow[], asof: s
     const r = ranking.find((x) => x.key === key);
     if (!r || r.rank == null) continue;
     out.push({
-      id: `fav:${key}:${asof}`, character: r.character, title: `${r.character}의 수익률이 갱신됐어요`,
-      body: `즐겨찾기한 ${r.character}의 20거래일 수익률은 ${pct(r.ret)}예요.`, at, go: { kind: "char", key },
+      id: `fav:${key}:${asof}`, character: r.character, title: `${r.character}, 왕좌를 위협하다`,
+      body: `${r.character}의 20거래일 수익률을 확인해 보세요.`, at, go: { kind: "char", key },
     });
   }
   return out.sort((a, b) => b.at - a.at);
