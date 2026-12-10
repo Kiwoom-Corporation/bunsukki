@@ -74,10 +74,25 @@ img { display: block; }
         line-height: 1; display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; position: relative; }
 .help::after { content: ""; position: absolute; inset: -10px; }   /* 누르는 영역 넓히기 */
 .help[aria-expanded="true"] { background: var(--primary); color: var(--on-primary); }
-.help-pop { position: absolute; z-index: 8; top: calc(100% + 8px); left: -14px; width: 230px; padding: 10px 12px; border-radius: 12px;
-            background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 400; line-height: 1.5; letter-spacing: -.02em;
-            text-align: left; white-space: normal; word-break: keep-all; cursor: pointer; animation: cc-pop .14s ease-out; }
-.help-pop::before { content: ""; position: absolute; top: -4px; left: 17px; width: 9px; height: 9px; background: var(--primary); transform: rotate(45deg); }
+/* 물음표 말풍선 (Figma 'Group 29 · 30'): 분홍 바탕 · 장밋빛 테두리, 꼬리(--tail)는 물음표를 가리킨다 */
+.help-pop { position: absolute; z-index: 8; top: calc(100% + 12px); width: max-content; max-width: min(312px, calc(100vw - 24px)); padding: 11px 17px; border-radius: 12px;
+            background: var(--rose-soft); border: 1px solid var(--rose); color: var(--primary); font-size: 12px; font-weight: 400; line-height: 19.2px; letter-spacing: 0;
+            text-align: left; white-space: normal; cursor: default; }
+.help-pop::before { content: ""; position: absolute; top: -7px; left: calc(var(--tail) - 6px); width: 12px; height: 12px; background: var(--rose-soft);
+                    border: solid var(--rose); border-width: 1px 0 0 1px; transform: rotate(45deg); }
+.help-pop.up { top: auto; bottom: calc(100% + 12px); }
+.help-pop.up::before { top: auto; bottom: -7px; transform: rotate(225deg); }
+/* 그림이 들어간 큰 말풍선 (Figma '영웅 수익률 · 계산 방식 설명' 360px) */
+.help-pop.rich { width: 360px; max-width: calc(100vw - 24px); padding: 21px 21px 28px; border-radius: 16px; color: var(--ink); }
+.help-pop.rich > * { display: block; }
+.hp-title { font-size: 18px; font-weight: 700; line-height: 22px; }
+.hp-body { margin-top: 6px; font-size: 13px; line-height: 19px; }
+.help-pop .hp-legend { display: flex; justify-content: space-between; margin: 10px 0 5px; font-size: 12px; font-weight: 500; line-height: 14px; }
+.help-pop .hp-axis { position: relative; height: 12px; font-size: 10px; line-height: 12px; color: #75636c; }
+.hp-axis span { position: absolute; top: 0; white-space: nowrap; }
+.hp-axis span:nth-child(1) { left: 0; }
+.hp-axis span:nth-child(2) { left: 42.6%; }
+.hp-axis span:nth-child(3) { right: 0; }
 .divider { height: 1px; background: var(--line); border: 0; margin: 0; width: 100%; }
 
 .topbar { height: 58px; display: grid; grid-template-columns: 52px 1fr auto; align-items: center; padding-right: 20px;

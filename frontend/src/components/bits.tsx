@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, useLayoutEffect, type CSSProperties } from "react";
 import { hero } from "../heroes";
 
 const LOGO_COLORS = ["#1428a0", "#e4002b", "#005eb8", "#00a651", "#f37321", "#6b3fa0", "#0a7e8c", "#c8102e", "#2d2d2d", "#00704a"];
@@ -83,10 +83,17 @@ export function Chevron() {
   );
 }
 
-// 제목 옆 물음표 (누르거나 올리면 설명)
-export function Help({ text }: { text: string }) {
+// 제목 옆 물음표: 누르면 말풍선 설명 (Figma 'Group 29 · 30' 분홍 말풍선).
+//   text = 글만 있는 말풍선, children = 그림이 들어간 큰 말풍선. up 이면 물음표 위로 뜬다.
+//   말풍선이 화면(.phone) 밖으로 나가지 않게 옆으로 밀고, 꼬리는 늘 물음표를 가리킨다.
+export function Help({ text, children, up, tail = 111 }: {
+  text?: string; children?: ReactNode; up?: boolean;
+  tail?: number; // 말풍선 왼쪽 끝에서 꼬리까지 (자리가 넉넉할 때)
+}) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; tail: number } | null>(null);
   const ref = useRef<HTMLSpanElement>(null);
+  const pop = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -95,12 +102,51 @@ export function Help({ text }: { text: string }) {
     window.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", close); window.removeEventListener("keydown", esc); };
   }, [open]);
+  useLayoutEffect(() => {
+    if (!open || !ref.current || !pop.current) { setPos(null); return; }
+    const btn = ref.current.getBoundingClientRect();
+    const host = (ref.current.closest(".phone") ?? document.documentElement).getBoundingClientRect();
+    const w = pop.current.offsetWidth, mid = btn.left + btn.width / 2, pad = 12;
+    const left = Math.max(host.left + pad, Math.min(mid - tail, host.right - pad - w));
+    setPos({ left: left - btn.left, tail: Math.max(16, Math.min(mid - left, w - 16)) });
+  }, [open, tail]);
   return (
     <span className="help-wrap" ref={ref}>
       <button type="button" className="help" aria-label="설명 보기" aria-expanded={open}
               onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>?</button>
-      {open && <span className="help-pop" role="tooltip" onClick={() => setOpen(false)}>{text}</span>}
+      {open && (
+        <span ref={pop} className={`help-pop ${up ? "up" : ""} ${children ? "rich" : ""}`} role="tooltip" onClick={() => setOpen(false)}
+              style={{ left: pos?.left ?? 0, visibility: pos ? "visible" : "hidden", "--tail": `${pos?.tail ?? tail}px` } as CSSProperties}>
+          {children ?? text}
+        </span>
+      )}
     </span>
+  );
+}
+
+// '영웅 수익률이란?' 말풍선 속 그림 (Figma '영웅 수익률 · 계산 방식 설명'): 유사 종목 찾기(40~20거래일 전) → 매수 → 수익률 확인(현재까지)
+export function ReturnHelp() {
+  return (
+    <>
+      <b className="hp-title">영웅 수익률이란?</b>
+      <span className="hp-body">당시 선정한 종목을 매수했다고 가정해 현재까지의 수익률을 보여줘요. 수수료·세금·배당은 반영하지 않아요.</span>
+      <span className="hp-legend"><span>유사 종목 찾기</span><span>수익률 확인</span></span>
+      <svg viewBox="0 0 318 130" width="100%" aria-hidden>
+        <path transform="translate(2 2.82)" fill="#ead5df"
+              d="M149 0H8C3.58172 0 0 4.053 0 9.05263V113.158C0 118.158 3.58172 122.211 8 122.211H149C153.418 122.211 157 118.158 157 113.158V9.05263C157 4.053 153.418 0 149 0Z" />
+        <path transform="translate(10 52.61)" fill="none" stroke="#c18ea1" strokeWidth="1.4" strokeDasharray="3 4"
+              d="M0 54.3158C20 54.3158 33 50.9211 53 53.1842C73 55.4474 79 38.4737 95 39.6053C111 40.7368 117 4.5263 149 0" />
+        <path transform="translate(8.75 51.36)" fill="none" stroke="#c18ea1" strokeWidth="2.5" strokeLinecap="round"
+              d="M1.25 51.0395C21.25 51.0395 35.25 47.6447 54.25 49.9079C73.25 52.1711 82.25 35.1974 96.25 35.1974C110.25 35.1974 118.25 1.25 150.25 1.25" />
+        <path d="M159 52.61H310" stroke="#c18ea1" strokeOpacity=".7" strokeDasharray="3 3" />
+        <path d="M159 14.13V129.55" stroke="#a28b97" strokeDasharray="3 3" />
+        <path transform="translate(157.75 20.8)" fill="none" stroke="#f04452" strokeWidth="2.5" strokeLinecap="round"
+              d="M1.25 31.8029C23.25 32.9345 31.25 71.4081 51.25 52.1713C71.25 32.9345 77.25 37.4608 91.25 41.9871C105.25 46.5134 117.25 9.1713 132.25 13.6976C147.25 18.2239 142.25 4.64498 152.25 1.25024" />
+        <ellipse cx="159" cy="52.61" rx="4" ry="4.53" fill="#261e31" />
+        <ellipse cx="310" cy="22.05" rx="3.5" ry="3.96" fill="#f04452" />
+      </svg>
+      <span className="hp-axis"><span>40거래일 전</span><span>20거래일 전 · 매수</span><span>현재</span></span>
+    </>
   );
 }
 

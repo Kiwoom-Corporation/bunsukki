@@ -1,6 +1,6 @@
 import { useState } from "react";
 import LineChart from "../components/LineChart";
-import { FewStocks, Help, Note, StockLogo, TopBar } from "../components/bits";
+import { FewStocks, Help, Note, ReturnHelp, StockLogo, TopBar } from "../components/bits";
 import { pct, won } from "../format";
 import type { HeroView } from "../types";
 import { PatternBack } from "../components/CardBack";
@@ -54,7 +54,7 @@ export default function HeroDetail({ view, onBack, onAll, fav, onFav }: {
       {mine && (
         <div className="sec">
           <h3 className="sec-title">
-            영웅 수익률 <Help text={`${md(mine.start)}에 ${t.character} 모양이던 종목을 같은 비중으로 샀을 때의 20거래일 수익률이에요.`} />
+            영웅 수익률 <Help tail={67}><ReturnHelp /></Help>
           </h3>
           {mine.ret == null ? (
             <div className="card">
@@ -80,7 +80,7 @@ export default function HeroDetail({ view, onBack, onAll, fav, onFav }: {
 
       <div className="sec">
         <h3 className="sec-title">
-          종목 유사도 TOP 3 <Help text={`${asof ? `${asof} 기준, ` : ""}최근 20거래일 차트가 ${t.character} 모양과 가장 닮은 종목이에요.`} />
+          종목 유사도 TOP 3 <Help up text="최근 20거래일간 영웅의 차트와 가장 닮은 KOSPI 200 종목 3개를 보여줘요." />
         </h3>
         <div className="card top3">
           {view.portfolio.slice(0, 3).map((p) => (

@@ -49,7 +49,7 @@ export default function Stocks({ view, onBack }: { view: HeroView; onBack: () =>
   return (
     <section className="screen detail">
       <TopBar onBack={onBack}
-              title={<>종목 구성 <Help text={`${asof ? `${asof} 기준, ` : ""}최근 20거래일 차트가 ${view.character} 모양과 닮은 코스피200 종목을 모두 보여 줘요. 유사도 80 이상이면 들어오고 75 이하로 떨어지면 빠져요. 종목을 누르면 1년 종가를 볼 수 있어요.`} /></>} />
+              title={<>종목 구성 <Help text="20영업일부터 전일 종가를 분석해요. 유사도가 80% 이상이 되면 편입하고, 75% 미만이 되면 퇴출해요." /></>} />
       <div className="title-row"><b>전체</b><small>유사도순</small></div>
       <div className="list-card stock-list">
         {list.map((p) => (
